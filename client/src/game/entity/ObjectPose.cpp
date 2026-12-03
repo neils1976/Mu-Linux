@@ -11,6 +11,7 @@
 #include <array>
 #include <vector>
 #include <unordered_map>
+#include <cmath>
 
 // IDA: preparación de pose de Calc_RenderObject (0x004FAA70).
 // El destino explícito permite preparar huesos SIM sin utilizar el buffer
@@ -114,6 +115,14 @@ static void AnimateWithScratch(void* this_, float* param_1, float param_2, unsig
     memcpy(&model.BodyAngle[0], param_5 + 0, sizeof(float));
     memcpy(&model.BodyAngle[1], param_5 + 1, sizeof(float));
     memcpy(&model.BodyAngle[2], param_5 + 2, sizeof(float));
+   // V12: Validate animation frame before integer conversion.
+    if (!std::isfinite(param_2) ||
+        param_2 < 0.0f ||
+        param_2 > 32767.0f)
+    {
+        param_2 = 0.0f;
+    }
+
     model.CurrentAnimation = param_2;
     // compute fractional frame and frame indices
     long long lv = (long long)(int)param_2;
@@ -128,18 +137,38 @@ static void AnimateWithScratch(void* this_, float* param_1, float param_2, unsig
     // (== IDA: v12 = (std::int64_t)PriorFrame; v39 = v12).
     float priorFrame;
     memcpy(&priorFrame, &param_3, 4);
+    // V12: Prevent invalid previous-frame array indices.
+    if (!std::isfinite(priorFrame) ||
+        priorFrame < 0.0f ||
+        priorFrame > 32767.0f)
+    {
+        priorFrame = 0.0f;
+    }
     int v39 = (int)priorFrame;
     if (boneCount > 0) {
         const ModelAnimationAction* actions = reinterpret_cast<const ModelAnimationAction*>(model.Actions);
         const ModelAnimationAction* animA = actions + param_4;
-        if (animA->FrameCount <= v39) v39 = 0;
+    if (animA->FrameCount <= 0)
+        return;
+
+    if (v39 < 0 || v39 >= animA->FrameCount)
+        v39 = 0;
         // IDA también clamp this[+0xA8] contra anim[this+0xA0]'s length:
         //   if ( v11 >= *(std::int16_t *)(16 * *(std::uint8_t*)(This+160) + v13 + 8) )
         //       *(_WORD *)&((BMD*)(uintptr_t)(This))->CurrentAnimationFrame = 0;
         int animBIdxClamp = model.CurrentAction;
         const ModelAnimationAction* animBHdr = actions + animBIdxClamp;
-        if (animBHdr->FrameCount <= model.CurrentAnimationFrame)
-            model.CurrentAnimationFrame = 0;
+    if (animBHdr->FrameCount <= 0)
+        return;
+
+    if (model.CurrentAnimationFrame < 0 ||
+        model.CurrentAnimationFrame >= animBHdr->FrameCount)
+    {
+        model.CurrentAnimationFrame = 0;
+        model.CurrentAnimation = 0.0f;
+        fFrac = 0.0f;
+        fFrac2 = 1.0f;
+    }
         // per-bone loop: interpolate quaternions and build transforms
         for (int boneIdx = 0; boneIdx < (int)(short)model.NumBones; boneIdx++) {
             const ModelAnimationBone* bonePtr = reinterpret_cast<const ModelAnimationBone*>(model.Bones) + boneIdx;
