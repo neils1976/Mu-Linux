@@ -136,7 +136,7 @@ jobs:
         shell: bash
         run: touch "$RUNNER_TEMP/vcpkg-marker"
       - name: Configurar
-        run: cmake --preset windows-sdl3-x64-release
+        run: cmake --preset cmake --preset windows-sdl3-x64-release -DCMAKE_CXX_FLAGS_RELEASE="/O2 /Ob2 /DNDEBUG /Zi" -DCMAKE_EXE_LINKER_FLAGS_RELEASE="/DEBUG:FULL /OPT:REF /OPT:ICF"
       # Sólo los paquetes que usa este build; se vuelve a subir si se compiló algo
       # nuevo o se borró algo viejo (la clave lleva el run_id, así que no se pisa).
       - name: Podar la caché de vcpkg
@@ -160,7 +160,10 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: webgpu-windows-x64-Release
-          path: client/bin/Client/main.exe
+          path: |
+            client/bin/Client/main.exe
+            client/bin/Client/*.pdb
+            client/build/windows-sdl3-x64-release/**/*.pdb
           if-no-files-found: error
 
   # Linux x64: SDL3 con WebGPU (y OpenGL de respaldo).  Dawn sale estático de
