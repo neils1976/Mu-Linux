@@ -165,9 +165,6 @@ static void AnimateWithScratch(void* this_, float* param_1, float param_2, unsig
         model.CurrentAnimationFrame >= animBHdr->FrameCount)
     {
         model.CurrentAnimationFrame = 0;
-        model.CurrentAnimation = 0.0f;
-        fFrac = 0.0f;
-        fFrac2 = 1.0f;
     }
         // per-bone loop: interpolate quaternions and build transforms
         for (int boneIdx = 0; boneIdx < (int)(short)model.NumBones; boneIdx++) {
