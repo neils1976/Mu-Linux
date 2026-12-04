@@ -56,7 +56,7 @@ if(NOT EXISTS "${_theme}/Theme.cpp")
 endif()
 set(_font "${MU_CLIENT_SOURCE_DIR}/bin/Client/System/Font")
 file(GLOB _theme_images CONFIGURE_DEPENDS "${_theme}/*.png")
-set(_pairs "FontRegular=${_font}/LiberationSans-Regular.ttf" "FontBold=${_font}/LiberationSans-Bold.ttf"
+set(_pairs "FontRegular=${_font}/NanumGothic-Regular.ttf" "FontBold=${_font}/NanumGothic-Regular.ttf"
     "LauncherIcon=${CMAKE_CURRENT_SOURCE_DIR}/packaging/mu-launcher.png")
 set(_index_decl "")
 set(_index_rows "")

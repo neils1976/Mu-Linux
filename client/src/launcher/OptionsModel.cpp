@@ -115,8 +115,10 @@ std::vector<OptionTab> BuildOptionTabs()
 		r.section = "Language";
 		r.key = "LangSelection";
 		r.numeric = false;
-		r.choices = { { "Original (0.97k)", "" }, { "English", Opt::kLanguageSuffixes[0] },
-		              { "Español", Opt::kLanguageSuffixes[1] }, { "Português", Opt::kLanguageSuffixes[2] } };
+		r.choices = {
+            { "한국어", "Kor" },
+            { "English", "Eng" }
+        };
 		general.rows.push_back(r);
 	}
 	// Táctil no figura: la interfaz táctil existe sólo en el cliente web.  Los

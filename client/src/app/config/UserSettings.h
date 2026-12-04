@@ -48,6 +48,7 @@ enum eUserLanguage {
     USER_LANG_ENGLISH = 0,
     USER_LANG_SPANISH,
     USER_LANG_PORTUGUESE,
+    USER_LANG_KOREAN,
     MAX_USER_LANGUAGE
 };
 
@@ -272,7 +273,7 @@ private:
     int  m_MusicLevel  = -1;
     bool m_Antilag[MAX_ANTILAG] = {};
     bool m_PvPWithoutControl = false;
-    int  m_Language = USER_LANG_DEFAULT;
+    int  m_Language = USER_LANG_KOREAN;
     bool m_TextShadow = false;
     bool m_TextOutline = false;
     bool m_ColorEmoji = true;

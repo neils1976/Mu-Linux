@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace Launcher {
 
@@ -42,7 +43,29 @@ public:
 	std::string Fit(const std::string& utf8, float maxWidth) const;
 
 private:
-	SDL_Renderer* m_Renderer;
+
+    struct ExtraGlyph
+    {
+        SDL_Texture* texture = nullptr;
+
+        float advance = 0;
+        int xoff = 0;
+        int yoff = 0;
+        int width = 0;
+        int height = 0;
+    };
+
+    const ExtraGlyph& GetExtraGlyph(
+        std::uint32_t cp
+    ) const;
+
+    std::vector<unsigned char> m_FontData;
+
+    mutable std::unordered_map<
+        std::uint32_t, ExtraGlyph
+    > m_ExtraGlyphs;
+
+    SDL_Renderer* m_Renderer;
 	SDL_Texture* m_Texture = nullptr;
 	float m_PixelHeight;
 	float m_Scale;

@@ -1,3 +1,11 @@
+// DEV4 Windows API compatibility
+#if defined(_WIN32) && defined(__MINGW32__)
+#undef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#undef WINVER
+#define WINVER 0x0A00
+#endif
+
 // Ver Guardian.h.
 
 #include "stdafx.h"

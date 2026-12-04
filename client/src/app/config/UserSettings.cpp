@@ -141,8 +141,13 @@ void CUserSettings::Load(const char* iniPath)
 
     char language[8] = {};
     Platform::GetFileSystem().ReadIniString("Language", "LangSelection", "", language, sizeof(language), iniPath);
-    for (int i = 0; language[0] && i < MAX_USER_LANGUAGE; ++i)
-        if (Platform::TextCompareIgnoreCase(language, GetLanguageSuffix(i)) == 0) m_Language = i;
+    m_Language = USER_LANG_KOREAN;
+
+    if (Platform::TextCompareIgnoreCase(
+        language, "Eng") == 0)
+    {
+        m_Language = USER_LANG_ENGLISH;
+    }
     if (language[0] && m_Language == USER_LANG_DEFAULT) {
         char line[96];
         Platform::TextFormat(line, "Config.ini: LangSelection=%s IGNORADO (Eng, Spn o Por)", language);
@@ -201,7 +206,11 @@ void CUserSettings::SaveInt(const char* section, const char* key, int value) con
 
 void CUserSettings::SetLanguage(int language)
 {
-    if (language < USER_LANG_DEFAULT || language >= MAX_USER_LANGUAGE) return;
+    if (language != USER_LANG_ENGLISH &&
+        language != USER_LANG_KOREAN)
+    {
+        return;
+    }
     m_Language = language;
     // Sin selección se borra la clave: vuelven los archivos del 0.97k.
     if (m_IniPath[0])

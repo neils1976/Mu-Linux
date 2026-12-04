@@ -87,6 +87,7 @@ public:
     void ReceiveEnd(const BYTE* msg, int size);        // F3/EA: valida y publica
 
     // Al desconectar: la tabla vuelve a la de item.bmd.
+    void BeforeLanguageChange();
     void Clear();
 
     bool IsLoaded() const { return m_Loaded; }

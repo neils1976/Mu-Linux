@@ -82,11 +82,13 @@ SDL_Surface* LoadPngSurface(const unsigned char* data, std::size_t size)
 	return copy;
 }
 
-Font::Font(SDL_Renderer* renderer, const unsigned char* ttf, std::size_t, float pixelHeight, float scale)
+Font::Font(SDL_Renderer* renderer, const unsigned char* ttf, std::size_t size, float pixelHeight, float scale)
 	: m_Renderer(renderer), m_PixelHeight(pixelHeight), m_Scale(scale < 1.0f ? 1.0f : scale),
 	  m_Chars(sizeof(stbtt_bakedchar) * kCount)
 {
-	const float baked = pixelHeight * m_Scale;
+	m_FontData.assign(ttf,ttf+size);
+
+    const float baked = pixelHeight * m_Scale;
 	m_Atlas = baked > 24.0f ? 1024 : 512;
 	const int kAtlas = m_Atlas;
 	std::vector<unsigned char> gray(static_cast<std::size_t>(kAtlas) * kAtlas);
@@ -111,15 +113,134 @@ Font::Font(SDL_Renderer* renderer, const unsigned char* ttf, std::size_t, float 
 	if (m_Texture) SDL_SetTextureBlendMode(m_Texture, SDL_BLENDMODE_BLEND);
 }
 
+
+const Font::ExtraGlyph&
+Font::GetExtraGlyph(std::uint32_t cp) const
+{
+    auto found = m_ExtraGlyphs.find(cp);
+
+    if (found != m_ExtraGlyphs.end())
+        return found->second;
+
+    ExtraGlyph glyph;
+
+    stbtt_fontinfo info;
+
+    const unsigned char* data =
+        m_FontData.data();
+
+    if (stbtt_InitFont(
+        &info,data,
+        stbtt_GetFontOffsetForIndex(data,0)
+    ))
+    {
+        int code = static_cast<int>(cp);
+
+        if (stbtt_FindGlyphIndex(&info,code)==0)
+            code = '?';
+
+        float scale = stbtt_ScaleForPixelHeight(
+            &info,m_PixelHeight*m_Scale
+        );
+
+        int advance=0, bearing=0;
+
+        stbtt_GetCodepointHMetrics(
+            &info,code,&advance,&bearing
+        );
+
+        glyph.advance = advance*scale;
+
+        unsigned char* bitmap =
+            stbtt_GetCodepointBitmap(
+                &info,scale,scale,code,
+                &glyph.width,&glyph.height,
+                &glyph.xoff,&glyph.yoff
+            );
+
+        if (bitmap &&
+            glyph.width>0 &&
+            glyph.height>0)
+        {
+            std::vector<std::uint32_t> rgba(
+                static_cast<std::size_t>(
+                    glyph.width
+                )*glyph.height
+            );
+
+            for (std::size_t i=0;
+                 i<rgba.size();++i)
+            {
+                rgba[i] =
+                    (static_cast<std::uint32_t>(
+                        bitmap[i]
+                    )<<24) | 0x00FFFFFFu;
+            }
+
+            SDL_Surface* surface =
+                SDL_CreateSurfaceFrom(
+                    glyph.width,
+                    glyph.height,
+                    SDL_PIXELFORMAT_ARGB8888,
+                    rgba.data(),
+                    glyph.width*4
+                );
+
+            if (surface)
+            {
+                glyph.texture =
+                    SDL_CreateTextureFromSurface(
+                        m_Renderer,surface
+                    );
+
+                SDL_DestroySurface(surface);
+            }
+
+            if (glyph.texture)
+                SDL_SetTextureBlendMode(
+                    glyph.texture,
+                    SDL_BLENDMODE_BLEND
+                );
+        }
+
+        if (bitmap)
+            stbtt_FreeBitmap(bitmap,nullptr);
+    }
+
+    return m_ExtraGlyphs.emplace(
+        cp,glyph
+    ).first->second;
+}
+
 Font::~Font()
 {
 	if (m_Texture) SDL_DestroyTexture(m_Texture);
+
+    for (auto& pair : m_ExtraGlyphs)
+    {
+        if (pair.second.texture)
+            SDL_DestroyTexture(
+                pair.second.texture
+            );
+    }
+
 }
 
 float Font::Width(const std::string& utf8) const
 {
 	float w = 0;
-	for (std::uint32_t cp : DecodeUtf8(utf8)) w += Chars(m_Chars)[Glyph(cp)].xadvance;
+	for (std::uint32_t cp : DecodeUtf8(utf8))
+    {
+        if (cp >= kFirst &&
+            cp < kFirst+kCount)
+        {
+            w += Chars(m_Chars)[Glyph(cp)].xadvance;
+        }
+        else
+        {
+            w += GetExtraGlyph(cp).advance;
+        }
+    }
 	return w / m_Scale;
 }
 
@@ -133,7 +254,43 @@ void Font::Draw(const std::string& utf8, float x, float y, SDL_Color color) cons
 	float px = 0, py = m_Ascent;
 	for (std::uint32_t cp : DecodeUtf8(utf8))
 	{
-		stbtt_aligned_quad q;
+
+        if (cp < kFirst ||
+            cp >= kFirst+kCount)
+        {
+            const auto& g = GetExtraGlyph(cp);
+
+            if (g.texture)
+            {
+                SDL_SetTextureColorMod(
+                    g.texture,
+                    color.r,color.g,color.b
+                );
+
+                SDL_SetTextureAlphaMod(
+                    g.texture,color.a
+                );
+
+                const SDL_FRect dst{
+                    x+(px+g.xoff)/m_Scale,
+                    y+(py+g.yoff)/m_Scale,
+                    g.width/m_Scale,
+                    g.height/m_Scale
+                };
+
+                SDL_RenderTexture(
+                    m_Renderer,
+                    g.texture,
+                    nullptr,
+                    &dst
+                );
+            }
+
+            px += g.advance;
+            continue;
+        }
+
+        stbtt_aligned_quad q;
 		stbtt_GetBakedQuad(Chars(m_Chars), m_Atlas, m_Atlas, Glyph(cp), &px, &py, &q, 1);
 		const SDL_FRect src{ q.s0 * a, q.t0 * a, (q.s1 - q.s0) * a, (q.t1 - q.t0) * a };
 		const SDL_FRect dst{ x + q.x0 / m_Scale, y + q.y0 / m_Scale, (q.x1 - q.x0) / m_Scale, (q.y1 - q.y0) / m_Scale };

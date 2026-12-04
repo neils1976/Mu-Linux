@@ -12,7 +12,7 @@
 
 namespace Launcher {
 
-enum class Language { Spanish, English, Portuguese };
+enum class Language { Spanish, English, Portuguese, Korean };
 
 // "Eng" -> inglés, "Por" -> portugués; "Spn", vacío ("Original") o cualquier
 // otro -> castellano, que es el idioma del cliente original.

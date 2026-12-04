@@ -251,3 +251,6 @@
 "item/unused/EventBloodCastle05.bmd" = "item/unused/EventBloodCastle04.bmd"
 "item/EventBloodCastle06.bmd" = "item/unused/EventBloodCastle04.bmd"
 "item/unused/EventBloodCastle06.bmd" = "item/unused/EventBloodCastle04.bmd"
+
+"Local/Text_Kor.bmd" = "text/kor/Text.bmd"
+"Local/Dialog_Kor.bmd" = "text/kor/Dialog.bmd"
