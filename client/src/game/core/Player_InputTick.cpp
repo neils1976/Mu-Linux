@@ -1,6 +1,7 @@
 #include <cstdint>
 #include "stdafx.h"
 #include "ui/EmojiPicker.h"
+#include "ui/CustomHelp.h"
 #include "ui/EmoteMenu.h"
 #include "game/entity/EntityName.h"
 #include "platform/ISocket.h"
