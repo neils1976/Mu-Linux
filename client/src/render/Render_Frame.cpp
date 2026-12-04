@@ -206,6 +206,7 @@
 //   TestFrustrum2D  → Frustum_IsVisible(x, y, z)   — world→screen cull check
 
 #include "stdafx.h"
+#include <SDL3/SDL_misc.h>
 #include "ui/ChatListBox.h"
 #include "render/Gfx.h"
 #include "render/WaterProfiles.h"
