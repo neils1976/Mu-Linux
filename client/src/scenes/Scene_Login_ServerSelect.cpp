@@ -153,6 +153,15 @@ void ZoomText(int x, int y, const char* text, LPSIZE size, char flag, int extra)
 int Scene_Login_ServerSelect(void)
 {
     s_zoom = gWindow.IsTouchHud() ? 1.7f : 1.0f;
+    const auto centeredTextY = [](int top, int height) {
+        TEXTMETRICA tm{};
+        const int pixels = gFont.TextMetrics(gFont.GetTextDC(), &tm) && tm.tmHeight > 0
+            ? tm.tmHeight : gFont.GetHeight();
+        const int screenH = (int)gWindow.GetHeight();
+        const int logical = screenH > 0 ? (pixels * 480 + screenH / 2) / screenH : 12;
+        return top + (height > logical ? (height - logical) / 2 : 0);
+    };
+
 
     byte        bVar2;
     float       fVar3, fVar18, fVar20;
@@ -321,7 +330,7 @@ LAB_0051f314:
             iVar5 = Platform::TextLength(lpString);
             gFont.MeasureText(gFont.GetTextDC(), lpString, iVar5, ptVar19);
             UI_RenderText((iVar10 - ((uint)(text_size.cx * 0x280) / gWindow.GetWidth() >> 1)) + 0x23,
-                         iDrawY + 2, lpString, (LPSIZE)0x0, '\0', 0);
+                         centeredTextY(iDrawY, 16), lpString, (LPSIZE)0x0, '\0', 0);
         }
     }
 
@@ -397,7 +406,7 @@ LAB_0051f314:
                     iVar8 = Platform::TextLength(chanName);
                     gFont.MeasureText(gFont.GetTextDC(), chanName, iVar8, ptVar19);
                     UI_RenderText(0x129 - ((uint)(text_size.cx * 0x280) / gWindow.GetWidth() >> 1),
-                                 iStack00000004 + 1, chanName, (LPSIZE)0x0, '\0', 0);
+                                 centeredTextY(iStack00000004 + 2, 16), chanName, (LPSIZE)0x0, '\0', 0);
                 }
 
                 // Load bar (only for non-full servers)
@@ -408,7 +417,7 @@ LAB_0051f314:
                     fStack00000008 = 0.0f;
                     if (uVar6 != 0) {
                         // Filled dots (gradient: darker on left, brighter on right)
-                        fVar20 = fVar18 + 14.0f;
+                        fVar20 = fVar18 + 16.0f;
                         iStack0000001c = 0;
                         iStack00000020 = 0x14;
                         do {
@@ -426,7 +435,7 @@ LAB_0051f314:
                     fStack00000008 = fVar3 * 0.1f;
                     Gfx::Color3f(fStack00000008, fStack00000008, fStack00000008);
                     if (uVar6 < 0x14) {
-                        fVar18 = fVar18 + 14.0f;
+                        fVar18 = fVar18 + 16.0f;
                         fVar3  = (float)(uVar6 * 5);
                         fStack0000000c = fVar18;
                         do {

@@ -157,6 +157,14 @@ uint Scene_Login(void)
         tStack_74.cx = DAT_005616a4;
         GL_DrawTexture(0xc, 195.0f, (float)DAT_005616a4, 250.0f, 216.0f,
                      0.0f, 0.0f, 0.9765625f, 0.84375f, '\x01', '\x01');
+    const auto centeredTextY = [](int top, int height) {
+        TEXTMETRICA tm{};
+        const int pixels = gFont.TextMetrics(gFont.GetTextDC(), &tm) && tm.tmHeight > 0
+            ? tm.tmHeight : gFont.GetHeight();
+        const int screenH = (int)gWindow.GetHeight();
+        const int logical = screenH > 0 ? (pixels * 480 + screenH / 2) / screenH : 12;
+        return top + (height > logical ? (height - logical) / 2 : 0);
+    };
         // Username field
         // IDA 0x521630 L57-60: RenderText(227, y, GlobalText[450]) y [451] son
         // las etiquetas "Cuenta"/"Contrasena".  El port pasaba (LPCSTR)DAT_07d4ac7c,
@@ -164,11 +172,11 @@ uint Scene_Login(void)
         // (DAT_07d4ac7c = GlobalText[450]; DAT_07d4b4b0 = [457] ya estaba mapeado y
         // 0x07d4b4b0 - 0x07d4ac7c = 2100 = 7*300).
         gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_LOGIN));
-        UI_RenderText(0xe3, iVar3 + 0x32, (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "아이디" : GlobalText[450]), (LPSIZE)0x0, '\0', 0);
-        UI_RenderInputField(0x127, iVar3 + 0x32, 0);
+        UI_RenderText(0xe3, centeredTextY(iVar3 + 0x32, 16), (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "아이디" : GlobalText[450]), (LPSIZE)0x0, '\0', 0);
+        UI_RenderInputField(0x127, centeredTextY(iVar3 + 0x32, 16), 0);
         // Password field
-        UI_RenderText(0xe3, iVar3 + 0x48, (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "비밀번호" : GlobalText[451]), (LPSIZE)0x0, '\0', 0);
-        UI_RenderInputField(0x127, iVar3 + 0x48, 1);
+        UI_RenderText(0xe3, centeredTextY(iVar3 + 0x48, 16), (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "비밀번호" : GlobalText[451]), (LPSIZE)0x0, '\0', 0);
+        UI_RenderInputField(0x127, centeredTextY(iVar3 + 0x48, 16), 1);
         gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
 
         // OK button hit-test
@@ -184,7 +192,7 @@ uint Scene_Login(void)
         iVar2 = Platform::TextLength((LPCSTR)GlobalText[452]);
         gFont.MeasureText(gFont.GetTextDC(), (LPCSTR)GlobalText[452], iVar2, ptVar10);
         UI_RenderText(0x165 - ((uint)(tStack_74.cx * 0x280) / gWindow.GetWidth() >> 1),
-                     iVar3 + 100, (LPCSTR)GlobalText[452], (LPSIZE)0x0, '\0', 0);
+                     centeredTextY(iVar3 + 100, 20), (LPCSTR)GlobalText[452], (LPSIZE)0x0, '\0', 0);
 
         // Exit/Cancel button hit-test
         tStack_74.cx = iVar3 + 0xb4;
@@ -198,7 +206,7 @@ uint Scene_Login(void)
         iVar2 = Platform::TextLength((LPCSTR)GlobalText[453]);
         gFont.MeasureText(gFont.GetTextDC(), (LPCSTR)GlobalText[453], iVar2, ptVar10);
         UI_RenderText(0x13f - ((uint)(tStack_74.cx * 0x280) / gWindow.GetWidth() >> 1),
-                     iVar3 + 0xb9, (LPCSTR)GlobalText[453], (LPSIZE)0x0, '\0', 0);
+                     centeredTextY(iVar3 + 0xb9, 20), (LPCSTR)GlobalText[453], (LPSIZE)0x0, '\0', 0);
     }
 
     // ── Version strings (bottom of screen) ───────────────────────────────────

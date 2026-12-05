@@ -819,6 +819,14 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     }
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
 
+    const auto centeredTextY = [](int top, int height) {
+        TEXTMETRICA tm{};
+        const int pixels = gFont.TextMetrics(gFont.GetTextDC(), &tm) && tm.tmHeight > 0
+            ? tm.tmHeight : gFont.GetHeight();
+        const int screenH = (int)gWindow.GetHeight();
+        const int logical = screenH > 0 ? (pixels * 480 + screenH / 2) / screenH : 12;
+        return top + (height > logical ? (height - logical) / 2 : 0);
+    };
     // ── Level (label) ───────────────────────────────────────────────────────
     // GlobalText[200] format = "Nivel: %d / %d" (CharacterLevel /
     // MaxCharacterLevel). El IDA Hex-Rays decompile perdió el 2º arg; el
@@ -830,7 +838,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
             (unsigned)g_MaxCharacterLevel);
     m_dwBackColor = 0;
     m_dwTextColor = 0xFFE6E6E6u;
-    RenderText(iPosX + 14, iPosY + 60, Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    RenderText(iPosX + 14, centeredTextY(iPosY + 56, 21), Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
 
     // ── Resets ──────────────────────────────────────────────────────────────
     // DESVIACION (DLL PrintPlayer.cpp RenderCharInfo_Level): caja espejada a la
@@ -844,7 +852,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         Platform::TextFormat(resetsBuf, "Resets: %u", (unsigned)gMoveList.Resets());
         m_dwBackColor = 0;
         m_dwTextColor = 0xFFE6E6E6u;
-        RenderText(iPosX + 102, iPosY + 60, resetsBuf, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+        RenderText(iPosX + 102, centeredTextY(iPosY + 56, 21), resetsBuf, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
     }
 
     // ── Experience (cur / max) ──────────────────────────────────────────────
@@ -852,7 +860,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     sprintf(Buffer, GlobalText[201], *(int*)(CA + 16), *(int*)(CA + 52));
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderText(iPosX + 24, iPosY + 80, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 80, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // ── "Puntos: NNNN" (LevelUpPoint) — top-center, blue background ──────────
     // Per IDA `ReceiveAddPoint` line 48: `--*(_WORD *)(CharacterAttribute + 84);`
@@ -887,7 +895,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_BOLD));
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFF9664u;
-    RenderText(iPosX + 24, iPosY + 95, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 95, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // ── Stat-add [+] buttons (sprites 0x120 / 0x121) ────────────────────────
     // La geometría sale de IDA sub_4E5DE0 L94-98, que es donde el binario testea
@@ -926,7 +934,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     sprintf(Buffer, GlobalText[202], (unsigned)*(unsigned short*)(CA + 20));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF66CCDFu;   // -9977889
-    RenderText(iPosX + 14, iPosY + 120, Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    RenderText(iPosX + 14, centeredTextY(iPosY + 116, 21), Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
 
     // Compute damage range:  pick weapon slots, magic-class bonus, set bonus.
@@ -997,14 +1005,14 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     }
     m_dwTextColor = dualBonus ? 0xFFFF9664u : 0xFFFFFFFFu;
     m_dwBackColor = 0x80000000u;
-    RenderText(iPosX + 24, iPosY + 140, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 140, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // DESVIACION (Fase 5): lo que suman los buffs activos, en otro color, debajo
     // de la línea que mejoran.  Sale sólo mientras el buff dura.
     if (const int bonus = gBuffBar.TotalBonus(1)) {
         Platform::TextFormatSecure(Buffer, gClientText.Get(ClientTextId::BuffDamage), bonus);
         m_dwTextColor = kBuffBonusColor;
-        RenderText(iPosX + 24, iPosY + 155, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        RenderText(iPosX + 18, iPosY + 155, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
     }
 
     // Equipment-set bonus check — original walks 5 equipment slots looking
@@ -1018,7 +1026,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     sprintf(Buffer, GlobalText[205], (unsigned)*(unsigned short*)(CA + 22));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;
-    RenderText(iPosX + 14, iPosY + 180, Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    RenderText(iPosX + 14, centeredTextY(iPosY + 176, 21), Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
 
     bool agiBonus = false;
@@ -1042,13 +1050,13 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     }
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderText(iPosX + 24, iPosY + 200, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 200, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // Defense rate (different field per class)
     unsigned short defRate = *(unsigned short*)(CA + 56);
     if ((CA[11] & 7) == 0) defRate = *(unsigned short*)(CA + 68);
     sprintf(Buffer, GlobalText[64], defRate);
-    RenderText(iPosX + 24, iPosY + 215, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 215, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // DESVIACION (Fase 5): lo que suman los buffs activos, en otro color, debajo
     // de la línea que mejoran.  Sale sólo mientras el buff dura.
@@ -1065,7 +1073,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         }
         if (Buffer[0]) {
             m_dwTextColor = kBuffBonusColor;
-            RenderText(iPosX + 24, iPosY + 228, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+            RenderText(iPosX + 18, iPosY + 228, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
             m_dwTextColor = 0xFFFFFFFFu;
         }
     }
@@ -1076,7 +1084,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     sprintf(Buffer, GlobalText[210], (unsigned)*(unsigned short*)(CA + 24));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;
-    RenderText(iPosX + 14, iPosY + 240, Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    RenderText(iPosX + 14, centeredTextY(iPosY + 236, 21), Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
 
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
     sprintf(Buffer, GlobalText[211],                 // 32 bits (CHeroVitals)
@@ -1084,14 +1092,14 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
             (unsigned)gHeroVitals.GetMax(VITAL_LIFE));
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderText(iPosX + 24, iPosY + 260, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 260, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // DESVIACION (Fase 5): lo que suman los buffs activos, en otro color, debajo
     // de la línea que mejoran.  Sale sólo mientras el buff dura.
     if (const int bonus = gBuffBar.TotalBonus(8)) {
         Platform::TextFormatSecure(Buffer, gClientText.Get(ClientTextId::BuffMaxLife), bonus);
         m_dwTextColor = kBuffBonusColor;
-        RenderText(iPosX + 24, iPosY + 275, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        RenderText(iPosX + 18, iPosY + 275, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
         m_dwTextColor = 0xFFFFFFFFu;
     }
 
@@ -1101,7 +1109,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
     sprintf(Buffer, GlobalText[212], (unsigned)*(unsigned short*)(CA + 26));
     m_dwBackColor = 0;
     m_dwTextColor = 0xFF67BFDFu;
-    RenderText(iPosX + 14, iPosY + 300, Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
+    RenderText(iPosX + 14, centeredTextY(iPosY + 296, 21), Buffer, 70 * (int)gWindow.GetWidth() / 0x280, 1, 0);
 
     gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
     sprintf(Buffer, GlobalText[213],
@@ -1109,7 +1117,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
             (unsigned)gHeroVitals.GetMax(VITAL_MANA));
     m_dwBackColor = 0x80000000u;
     m_dwTextColor = 0xFFFFFFFFu;
-    RenderText(iPosX + 24, iPosY + 320, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+    RenderText(iPosX + 18, iPosY + 320, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
 
     // ── DW (class 0) / MG (class 3): magic skill damage line ────────────────
     int classFlag = AsCharacter((char*)Hero)->Class & 7;
@@ -1137,7 +1145,7 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         } else {
             sprintf(Buffer, GlobalText[216], piMin, piMax);
         }
-        RenderText(iPosX + 24, yMagic, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        RenderText(iPosX + 18, yMagic, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
     }
 
     // ── Class-specific extra text (Charisma / Command for DK/MG) ────────────
@@ -1145,11 +1153,11 @@ extern "C" void __cdecl RenderCharacterInfoWindow(int iPosX, int iPosY)
         // DK: Command from Energy/10 + 200
         sprintf(Buffer, GlobalText[582],
                 *(unsigned short*)(CA + 26) / 10 + 200);
-        RenderText(iPosX + 24, iPosY + 335, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        RenderText(iPosX + 18, iPosY + 335, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
     } else if (classFlag == 3) {
         // MG: fixed 200
         sprintf(Buffer, GlobalText[582], 200);
-        RenderText(iPosX + 24, iPosY + 350, Buffer, 130 * (int)gWindow.GetWidth() / 0x280, 0, 0);
+        RenderText(iPosX + 18, iPosY + 350, Buffer, 154 * (int)gWindow.GetWidth() / 0x280, 0, 0);
     }
 
     // The original IDA function ends here; close button is NOT drawn by

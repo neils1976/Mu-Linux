@@ -786,12 +786,17 @@ void LoadHelpWeb() {
     if (dll) webPlace=reinterpret_cast<WebPlace>(GetProcAddress(dll,"MuHelpWebPlace"));
 }
 #endif
-constexpr int by=36, bw=34, bh=26;
+constexpr int by=36, bw=22, bh=20;
 constexpr int py=65, pw=400, ph=240;
 int bx=600, px=234;
 void UpdateLayout() {
     const int shift = gWindow.GetRightShift();
-    bx = 600 + shift;
+    bx = 640 + shift - bw - 6;
+    // Keep the button outside right-hand panels; input and drawing share this layout.
+    if (CharacterOpened || InventoryOpened || PartyOpened) {
+        const bool paired = InventoryOpened && (CharacterOpened || PartyOpened);
+        bx = gWindow.PanelOrigin(paired ? Ui::InventoryPair : Ui::RightPanel) - bw - 6;
+    }
     px = 234 + shift;
 }
 void PlaceWeb(bool show) {
@@ -900,18 +905,17 @@ void Render() {
     const auto oldText=m_dwTextColor, oldBack=m_dwBackColor;
     const auto oldFont=gFont.CurrentFont(gFont.GetTextDC());
     gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_NORMAL));
-    // Graphic MU monogram, drawn from pixels; no font or external texture needed.
+    // Compact M monogram, drawn from pixels; no font or external texture needed.
     const bool hot=Hit(bx,by,bw,bh)||opened;
     Rect(bx,by,bw,bh,hot?0.70f:0.38f,hot?0.49f:0.28f,0.12f);
     Rect(bx+1,by+1,bw-2,bh-2,0.10f,0.08f,0.06f);
     static const char* const mark[]={
-        "10001010001", "11011010001", "10101010001", "10001010001",
-        "10001010001", "10001010001", "10001001110"};
-    for (int y=0;y<7;++y) for (int x=0;x<11;++x)
-        if (mark[y][x]=='1') Rect(bx+6+x*2,by+6+y*2,2,2,1.0f,hot?0.88f:0.68f,0.25f);
+        "10001", "11011", "10101", "10001", "10001", "10001", "10001"};
+    for (int y=0;y<7;++y) for (int x=0;x<5;++x)
+        if (mark[y][x]=='1') Rect(bx+6+x*2,by+3+y*2,2,2,1.0f,hot?0.88f:0.68f,0.25f);
     if (Hit(bx,by,bw,bh) && !opened) {
-        Rect(bx-100,by+bh+3,134,21,0.09f,0.08f,0.06f);
-        Text(bx-98,by+bh+7,130,"게임 도움말",true);
+        Rect(bx+bw-134,by+bh+3,134,21,0.09f,0.08f,0.06f);
+        Text(bx+bw-132,by+bh+7,130,"게임 도움말",true);
     }
     if (opened) {
         Rect(px-1,py-1,pw+2,ph+2,0.65f,0.48f,0.26f);
