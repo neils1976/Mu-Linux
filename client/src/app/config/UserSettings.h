@@ -85,7 +85,7 @@ enum eAntilag {
 // CFont usa la fuente del binario (Arial, alto según la resolución).
 struct UserFontSettings {
     bool present      = false;
-    char faceName[32] = "Verdana";
+    char faceName[32] = "NanumGothic-Regular.ttf";
     int  height       = 13;                       // tope 25, como el DLL
     int  bold         = 0;
     int  italic       = 0;

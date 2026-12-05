@@ -32,7 +32,11 @@ struct State {
         const HWND fg = GetForegroundWindow();
         const bool active = fg && GetAncestor(fg, GA_ROOT) == parent;
         const BOOL show = requested && state == 2 && active && IsWindowVisible(parent) && !IsIconic(parent);
-        if (!EqualRect(&bounds,&applied)) { controller->put_Bounds(bounds); applied=bounds; }
+        RECT client{}, clipped{};
+        if (!GetClientRect(parent, &client) || !IntersectRect(&clipped, &bounds, &client)) {
+            controller->put_IsVisible(FALSE); shown=false; return;
+        }
+        if (!EqualRect(&clipped,&applied) && SUCCEEDED(controller->put_Bounds(clipped))) applied=clipped;
         POINT origin{};
         if (ClientToScreen(parent,&origin) && (origin.x!=previousOrigin.x || origin.y!=previousOrigin.y)) {
             controller->NotifyParentWindowPositionChanged(); previousOrigin=origin;

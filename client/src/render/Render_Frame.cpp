@@ -786,8 +786,14 @@ void LoadHelpWeb() {
     if (dll) webPlace=reinterpret_cast<WebPlace>(GetProcAddress(dll,"MuHelpWebPlace"));
 }
 #endif
-constexpr int bx=600, by=36, bw=34, bh=26;
-constexpr int px=234, py=65, pw=400, ph=240;
+constexpr int by=36, bw=34, bh=26;
+constexpr int py=65, pw=400, ph=240;
+int bx=600, px=234;
+void UpdateLayout() {
+    const int shift = gWindow.GetRightShift();
+    bx = 600 + shift;
+    px = 234 + shift;
+}
 void PlaceWeb(bool show) {
 #ifdef _WIN32
     if (!show && !webPlace) return;
@@ -801,8 +807,13 @@ void PlaceWeb(bool show) {
     RECT r{};
     if (!hwnd || !GetClientRect(hwnd,&r)) { webState=-1; return; }
     const int width=r.right-r.left, height=r.bottom-r.top;
-    const int x=(px+8)*width/640, y=(py+35)*height/480;
-    const int w=(pw-16)*width/640, h=(ph-75)*height/480;
+    UpdateLayout();
+    const int realW = (int)gWindow.GetRealWidth(), realH = (int)gWindow.GetRealHeight();
+    if (width <= 0 || height <= 0 || realW <= 0 || realH <= 0) { webState=-1; return; }
+    const auto clientX = [&](int u) { return (int)((long long)gWindow.PixelFromUiX(u)*width/realW); };
+    const auto clientY = [&](int u) { return (int)((long long)u*gWindow.GetHeight()*height/(480LL*realH)); };
+    const int x=clientX(px+8), y=clientY(py+35);
+    const int w=clientX(px+pw-8)-x, h=clientY(py+ph-40)-y;
     const int result=webPlace(hwnd,webCache.c_str(),x,y,w,h,show?1:0);
     if (show) webState=result;
 #else
@@ -850,6 +861,7 @@ void Button(int x,int y,int w,int h,const char* text,bool active=false) {
 void HideWeb() { opened=false; swallow=false; captured=false; PlaceWeb(false); }
 bool CapturesMouse() { return SceneFlag==5 && captured; }
 bool UpdateMouse() {
+    UpdateLayout();
     captured=false;
     if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return false; }
     if (swallow) {
@@ -881,6 +893,7 @@ bool UpdateMouse() {
     return true;
 }
 void Render() {
+    UpdateLayout();
     if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return; }
     PlaceWeb(opened && wantWeb);
     if (!opened || !wantWeb) webState=0;

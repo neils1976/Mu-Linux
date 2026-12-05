@@ -159,7 +159,7 @@ void CUserSettings::Load(const char* iniPath)
     if (Platform::GetFileSystem().ReadIniSection("Font", section, sizeof(section), iniPath) > 0) {
         UserFontSettings& f = m_Font;
         f.present = true;
-        Platform::GetFileSystem().ReadIniString("Font", "FontName", "Verdana", f.faceName, sizeof(f.faceName), iniPath);
+        Platform::GetFileSystem().ReadIniString("Font", "FontName", "NanumGothic-Regular.ttf", f.faceName, sizeof(f.faceName), iniPath);
         int height;
         if (TryReadInt("Font", "FontHeight", iniPath, height))
             f.height = height < -25 ? -25 : (height > 25 ? 25 : height);
@@ -171,6 +171,10 @@ void CUserSettings::Load(const char* iniPath)
         f.quality   = ReadRange("Font", "FontQuality", iniPath, 0, CLEARTYPE_NATURAL_QUALITY, NONANTIALIASED_QUALITY);
         f.strikeOut = ReadFlag("Font", "FontStrikeOut", iniPath) > 0;
     }
+
+    // Migrate legacy default names; preserve explicit bundled font selections.
+    if (std::strcmp(m_Font.faceName, "Verdana") == 0 || std::strcmp(m_Font.faceName, "Arial") == 0 || std::strcmp(m_Font.faceName, "System") == 0)
+        Platform::TextCopySecure(m_Font.faceName, "NanumGothic-Regular.ttf");
 
     // Independientes de que exista la fuente propia: valen con cualquiera.
     m_TextShadow = ReadFlag("Font", "TextShadow", iniPath) > 0;

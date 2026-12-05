@@ -210,6 +210,12 @@ void FontStack::LoadFallbacks()
         // Sin raíz de assets es la ruta lógica (pasa por las capas: System/Font).
         base = !root.empty() ? std::filesystem::path(root) / "System/Font" : std::filesystem::path("Data/Font");
     }
+    // Prefer the bundled Korean face before other fallback faces.
+    auto* korean = new Platform::SDLFont;
+    std::string koreanError;
+    const auto koreanPath = (base / "NanumGothic-Regular.ttf").generic_string();
+    if (korean->LoadFile(koreanPath, m_Height, koreanError)) m_Fallbacks.push_back(korean);
+    else delete korean;
     std::map<std::string, std::map<std::string, std::string>> families; // familia -> estilo -> archivo
     // Por las capas: un pack o el server pueden traer o reemplazar respaldos.
     for (const auto& entry : Platform::GetFileSystem().ListFiles(base.generic_string().c_str())) {
@@ -246,8 +252,6 @@ Platform::SDLFont* FontStack::FontFor(char32_t codepoint)
     // a 12-16 px se ve borroso; las del sistema (Microsoft YaHei, SimSun, Malgun
     // Gothic, Noto CJK...) están hechas para esos tamaños. Data/Font queda para
     // cuando el sistema no tiene ninguna.
-    if (IsCjk(codepoint) && fallbackDirectory.empty())
-        if (auto* font = SystemFontFor(codepoint)) return font;
     LoadFallbacks();
     for (auto* font : m_Fallbacks)
         if (font->HasCodepoint(codepoint)) return font;
