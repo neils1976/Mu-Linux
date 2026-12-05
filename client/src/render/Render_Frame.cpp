@@ -755,10 +755,10 @@ void Render_Scene3D(void)
 // DEV4-25: independent Korean help overlay.
 namespace CustomHelp {
 namespace {
-bool opened = false, swallow = false;
+bool opened = false, swallow = false, captured = false;
 int page = 0;
 bool browserError = false;
-constexpr int bx=610, by=36, bw=24, bh=22;
+constexpr int bx=600, by=36, bw=34, bh=26;
 constexpr int px=70, py=65, pw=500, ph=340;
 const char* const topics[] = {
     "게임 시작 및 조작법", "직업 및 전직", "블러드캐슬", "데빌스퀘어",
@@ -798,9 +798,12 @@ void Button(int x,int y,int w,int h,const char* text,bool active=false) {
     Text(x+2,y+5,w-4,text,true);
 }
 }
+bool CapturesMouse() { return SceneFlag==5 && captured; }
 bool UpdateMouse() {
-    if (SceneFlag!=5) { opened=false; swallow=false; return false; }
+    captured=false;
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { opened=false; swallow=false; return false; }
     if (swallow) {
+        captured=true;
         MouseLButtonPush=0;
         MouseLButtonPop=0;
         if (!MouseLButton) swallow=false;
@@ -808,6 +811,7 @@ bool UpdateMouse() {
     }
     const bool button=Hit(bx,by,bw,bh);
     if (!opened && !button) return false;
+    captured=true;
     if (MouseLButtonPush) {
         if (button) { opened=!opened; browserError=false; }
         else if (opened) {
@@ -825,10 +829,22 @@ bool UpdateMouse() {
     return true;
 }
 void Render() {
-    if (SceneFlag!=5) { opened=false; swallow=false; return; }
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { opened=false; swallow=false; captured=false; return; }
     const auto oldText=m_dwTextColor, oldBack=m_dwBackColor;
     gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_NORMAL));
-    Button(bx,by,bw,bh,"?",opened);
+    // Graphic MU monogram, drawn from pixels; no font or external texture needed.
+    const bool hot=Hit(bx,by,bw,bh)||opened;
+    Rect(bx,by,bw,bh,hot?0.70f:0.38f,hot?0.49f:0.28f,0.12f);
+    Rect(bx+1,by+1,bw-2,bh-2,0.10f,0.08f,0.06f);
+    static const char* const mark[]={
+        "10001010001", "11011010001", "10101010001", "10001010001",
+        "10001010001", "10001010001", "10001001110"};
+    for (int y=0;y<7;++y) for (int x=0;x<11;++x)
+        if (mark[y][x]=='1') Rect(bx+6+x*2,by+6+y*2,2,2,1.0f,hot?0.88f:0.68f,0.25f);
+    if (Hit(bx,by,bw,bh) && !opened) {
+        Rect(bx-100,by+bh+3,134,21,0.09f,0.08f,0.06f);
+        Text(bx-98,by+bh+7,130,"게임 도움말",true);
+    }
     if (opened) {
         Rect(px-1,py-1,pw+2,ph+2,0.65f,0.48f,0.26f);
         Rect(px,py,pw,ph,0.07f,0.08f,0.10f);

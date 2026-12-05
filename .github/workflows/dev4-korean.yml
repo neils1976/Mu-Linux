@@ -134,7 +134,7 @@ jobs:
 
       - name: Configure launcher
         run: |
-          cmake -S client/src/launcher -B build/launcher -A x64 -T v143 -DCMAKE_BUILD_TYPE=Release -DMU_LAUNCHER_WEBVIEW=OFF -DMU_LAUNCHER_THEME="WebzenModern" -DMU_OVERLAY_URL="https://n2il.myds.me:8085/updates/" -DMU_OVERLAY_CHANNEL="n2il/overlay" -DMU_CONNECT_SERVER="n2il.myds.me:44405" -DMU_WEB_URL="https://n2il.myds.me:8085" -DMU_OVERLAY_KEY="1fa07a2549396867eff5c561a16b919633b3c918ec07b3dab0e22e997182860b" -DMU_GAME_EXE="main.exe"
+          cmake -S client/src/launcher -B build/launcher -A x64 -T v143 -DCMAKE_BUILD_TYPE=Release -DMU_BASE_KEY= -DMU_LAUNCHER_WEBVIEW=ON -DMU_LAUNCHER_THEME="WebzenModern" -DMU_OVERLAY_URL="https://n2il.myds.me:8085/updates/" -DMU_OVERLAY_CHANNEL="n2il/overlay" -DMU_CONNECT_SERVER="n2il.myds.me:44405" -DMU_WEB_URL="https://n2il.myds.me:8085" -DMU_OVERLAY_KEY="1fa07a2549396867eff5c561a16b919633b3c918ec07b3dab0e22e997182860b" -DMU_GAME_EXE="main.exe"
 
       - name: Build launcher
         run: |

@@ -49,6 +49,25 @@ std::string HexKey(const std::uint8_t* p)
 	return s;
 }
 
+std::string InstallErrorText(std::string text)
+{
+	if (CurrentLanguage() != Language::Korean) return text;
+	const std::pair<const char*, const char*> words[] = {
+		{ "no se pudo reemplazar ", "파일 교체 실패: " },
+		{ "no se pudo crear la carpeta de ", "폴더 생성 실패: " },
+		{ "no se pudo escribir en ", "파일 기록 실패: " },
+		{ "no se pudo borrar", "파일 삭제 실패" },
+		{ "el hash no coincide", "파일 해시 불일치" },
+		{ "el delta no dio el archivo esperado", "차등 패치 검증 실패" }
+	};
+	for (const auto& word : words)
+	{
+		const auto pos = text.find(word.first);
+		if (pos != std::string::npos) text.replace(pos, std::strlen(word.first), word.second);
+	}
+	return text;
+}
+
 std::string Human(std::uint64_t bytes)
 {
 	char buf[32];
@@ -171,6 +190,16 @@ void UpdateFlow::Run()
 	const std::string indexPath = JoinPath(cache, "install.json");
 	const std::string seqPath = JoinPath(cache, "sequences.json");
 	const bool gameThere = FileExists(JoinPath(m_Root, m_Config.gameExe));
+#ifdef _WIN32
+	if (m_Config.selfPath != "Launcher/launcher.exe")
+	{
+		Set(Phase::Failed, Tr("DEV4 launcher path invalid"));
+		std::lock_guard<std::mutex> lock(m_Mutex);
+		m_Status.canPlay = false;
+		m_Finished = true;
+		return;
+	}
+#endif
 
 	InstallIndex index;
 	std::string err;
@@ -225,17 +254,7 @@ void UpdateFlow::Run()
 			const Announce& n = a.data;
 			overlayUrls = n.patchUrls;
 			if (!n.patchChannel.empty()) m_Config.overlayChannel = n.patchChannel;
-			if (m_Config.overrides.empty())
-			{
-				if (!n.baseSource.empty())
-				{
-					const bool isUrl = n.baseSource.find("://") != std::string::npos;
-					m_Config.baseUrl = isUrl ? n.baseSource : std::string();
-					m_Config.baseRepo = isUrl ? std::string() : n.baseSource;
-				}
-				if (!n.baseTag.empty()) m_Config.baseTag = n.baseTag;
-				if (!n.baseKey.empty()) m_Config.baseKey = n.baseKey;
-			}
+			// DEV4 distributes the full client; only the signed server overlay is used.
 			std::lock_guard<std::mutex> lock(m_Mutex);
 			m_Status.news = n.news;
 			if (!n.web.empty()) m_Status.webUrl = n.web;
@@ -379,7 +398,7 @@ void UpdateFlow::Run()
 		InstallResult sr;
 		if (!RunPlan(sources, plan, index, so, sr))
 			return finish(installed ? Phase::Offline : Phase::Failed,
-			              Fmt("No se pudo actualizar el launcher: {0}", { sr.failures.empty() ? std::string(Tr("cancelado")) : sr.failures.front() }),
+			              Fmt("No se pudo actualizar el launcher: {0}", { sr.failures.empty() ? std::string(Tr("cancelado")) : InstallErrorText(sr.failures.front()) }),
 			              installed);
 		if (!MarkPending(SelfPathsFor(JoinPath(m_Root, m_Config.selfPath), cache)))
 			return finish(Phase::Failed, Fmt("No se pudo escribir en {0}", { cache }), installed);
@@ -504,7 +523,7 @@ void UpdateFlow::Run()
 	const bool playable = FileExists(JoinPath(m_Root, m_Config.gameExe));
 	if (!total.failures.empty())
 	{
-		const std::string what = Fmt("No se pudieron instalar {0} archivos: {1}", { std::to_string(total.failures.size()), total.failures.front() });
+		const std::string what = Fmt("No se pudieron instalar {0} archivos: {1}", { std::to_string(total.failures.size()), InstallErrorText(total.failures.front()) });
 		// Si lo que falló es opcional, igual se puede jugar.
 		if (!requiredFailed && playable)
 		{

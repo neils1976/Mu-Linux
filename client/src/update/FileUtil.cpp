@@ -5,6 +5,12 @@
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -30,6 +36,38 @@ std::string FromPath(const fs::path& p)
 	return p.generic_u8string();
 #endif
 }
+
+// Windows rejects replacement/removal of a read-only destination. Clear only
+// that attribute on ordinary files, and restore it if the operation fails.
+class WritableTarget
+{
+public:
+	explicit WritableTarget(const fs::path& path) : m_Path(path)
+	{
+#ifdef _WIN32
+		m_Attrs = GetFileAttributesW(m_Path.c_str());
+		if (m_Attrs != INVALID_FILE_ATTRIBUTES && (m_Attrs & FILE_ATTRIBUTE_READONLY) &&
+		    !(m_Attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)))
+		{
+			DWORD attrs = m_Attrs & ~FILE_ATTRIBUTE_READONLY;
+			m_Changed = SetFileAttributesW(m_Path.c_str(), attrs ? attrs : FILE_ATTRIBUTE_NORMAL) != 0;
+		}
+#endif
+	}
+	void Commit() { m_Changed = false; }
+	~WritableTarget()
+	{
+#ifdef _WIN32
+		if (m_Changed) SetFileAttributesW(m_Path.c_str(), m_Attrs);
+#endif
+	}
+private:
+	fs::path m_Path;
+	bool m_Changed = false;
+#ifdef _WIN32
+	DWORD m_Attrs = INVALID_FILE_ATTRIBUTES;
+#endif
+};
 
 FILE* OpenImpl(const std::string& path, const char* mode)
 {
@@ -110,7 +148,9 @@ bool WriteFileAtomic(const std::string& path, const void* data, std::size_t size
 	ok = std::fflush(f) == 0 && ok;
 	ok = std::fclose(f) == 0 && ok;
 	std::error_code ec;
+	WritableTarget writable(target);
 	if (ok) fs::rename(ToPath(tmp), target, ec);
+	if (ok && !ec) writable.Commit();
 	if (!ok || ec)
 	{
 		fs::remove(ToPath(tmp), ec);
@@ -168,7 +208,9 @@ bool SetExecutable(const std::string& path)
 bool RemoveFile(const std::string& path)
 {
 	std::error_code ec;
+	WritableTarget writable(ToPath(path));
 	fs::remove(ToPath(path), ec);
+	if (!ec) writable.Commit();
 	return !ec;
 }
 
@@ -181,8 +223,9 @@ bool MoveFileOver(const std::string& from, const std::string& to, std::string* e
 		return false;
 	}
 	std::error_code ec;
+	WritableTarget writable(target);
 	fs::rename(ToPath(from), target, ec);
-	if (!ec) return true;
+	if (!ec) { writable.Commit(); return true; }
 	// Otro volumen: copiar al lado del destino y mover desde ahí.
 	const fs::path tmp = ToPath(to + ".tmp");
 	std::error_code ec2;
@@ -190,6 +233,7 @@ bool MoveFileOver(const std::string& from, const std::string& to, std::string* e
 	if (!ec2) fs::rename(tmp, target, ec2);
 	if (!ec2)
 	{
+		writable.Commit();
 		fs::remove(ToPath(from), ec2);
 		return true;
 	}

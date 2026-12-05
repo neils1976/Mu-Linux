@@ -279,6 +279,11 @@ std::string SelfPathIn(const std::string& root, const std::string& exe)
 	std::error_code ec;
 	const std::string r = Utf8(std::filesystem::relative(std::filesystem::u8path(exe), std::filesystem::u8path(root), ec));
 	if (ec || r.empty() || r.compare(0, 2, "..") == 0 || !Update::IsSafeRelativePath(r)) return std::string();
+	#ifdef _WIN32
+	std::string lower = r;
+	for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	if (lower == "launcher/launcher.exe") return "Launcher/launcher.exe";
+#endif
 	return r;
 }
 

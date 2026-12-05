@@ -77,6 +77,7 @@ static void MouseOnWindow_Update(void)
     // SUMAN -- este, `sub_4E6550` y el widget de chat.  El reset que habia aca
     // borraba el aporte de los paneles si corria despues de CheckInventory.
 
+    if (CustomHelp::CapturesMouse()) { MouseOnWindow = 1; return; }
     int mx = (int)MouseX;
     int my = (int)MouseY;
 

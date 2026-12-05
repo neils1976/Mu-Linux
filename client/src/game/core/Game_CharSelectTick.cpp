@@ -24,6 +24,7 @@
 #include "stdafx.h"
 #include "render/Gfx.h"
 #include "ui/EmoteMenu.h"
+#include "ui/CustomHelp.h"
 #include "ui/ChatListBox.h"
 #include "net/NetText.h"
 #include "game/entity/EntityName.h"
@@ -118,11 +119,12 @@ void Game_CharSelectTick(void)
     CheckInventory  = 0;
     DAT_0055a3e4  = 0xffffffff;
     MouseOnWindow  = 0;
+    const bool helpCapture = CustomHelp::UpdateMouse();
 
     // DESVIACION (DLL Antilag, 0x00525483): sin interfaz se saltea como en la vista cenital.
     if (CameraTopViewEnabled == '\0' && !gUserSettings.GetAntilag(ANTILAG_INTERFACE)) {
         // Standard viewport mode
-        MouseOnWindow = (MouseY > 0x1af) ? 1 : 0;
+        MouseOnWindow = (helpCapture || MouseY > 0x1af) ? 1 : 0;
         DAT_055c9b80 = 0;
         if (DAT_055c9ff0 && ChatWidget_GetVTable(DAT_055c9ff0)) {
             // vtable[+0x14] = slot 5 = ChatLB_tick (__fastcall, takes this+arg).
@@ -185,7 +187,7 @@ void Game_CharSelectTick(void)
         }
     }
 
-    if (ErrorMessage != MESSAGE_NONE)
+    if (helpCapture || ErrorMessage != MESSAGE_NONE)
         MouseOnWindow = 1;
 
     if (CameraTopViewEnabled == '\0')
