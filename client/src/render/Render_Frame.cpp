@@ -779,7 +779,7 @@ void LoadHelpWeb() {
     const auto pos=root.find_last_of(L"\\/");
     if (pos==std::wstring::npos) return;
     root.resize(pos+1);
-    webCache=root+L"User\\Cache\\HelpWebView2";
+    webCache=root+L"User\\Cache\\WebView2";
     // Full executable-relative path: never search current directory or PATH.
     HMODULE dll=LoadLibraryExW((root+L"Launcher\\MuHelpWebView.dll").c_str(),nullptr,
         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
