@@ -208,6 +208,11 @@
 #include "stdafx.h"
 #include "ui/CustomHelp.h"
 #include <SDL3/SDL_misc.h>
+#ifdef _WIN32
+#include "platform/SDL3/SDLPlatform.h"
+#include "platform/NativeBridge.h"
+#include <string>
+#endif
 #include "ui/ChatListBox.h"
 #include "render/Gfx.h"
 #include "render/WaterProfiles.h"
@@ -757,9 +762,53 @@ namespace CustomHelp {
 namespace {
 bool opened = false, swallow = false, captured = false;
 int page = 0;
-bool browserError = false;
+bool wantWeb = true;
+int webState = 0;
+#ifdef _WIN32
+using WebPlace = int (WINAPI*)(HWND,const wchar_t*,int,int,int,int,int);
+WebPlace webPlace = nullptr;
+bool webTried = false;
+std::wstring webCache;
+void LoadHelpWeb() {
+    if (webTried) return;
+    webTried = true;
+    wchar_t exe[32768]{};
+    DWORD n=GetModuleFileNameW(nullptr,exe,static_cast<DWORD>(sizeof(exe)/sizeof(exe[0])));
+    if (!n || n>=sizeof(exe)/sizeof(exe[0])) return;
+    std::wstring root(exe,n);
+    const auto pos=root.find_last_of(L"\\/");
+    if (pos==std::wstring::npos) return;
+    root.resize(pos+1);
+    webCache=root+L"User\\Cache\\HelpWebView2";
+    // Full executable-relative path: never search current directory or PATH.
+    HMODULE dll=LoadLibraryExW((root+L"Launcher\\MuHelpWebView.dll").c_str(),nullptr,
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (dll) webPlace=reinterpret_cast<WebPlace>(GetProcAddress(dll,"MuHelpWebPlace"));
+}
+#endif
 constexpr int bx=600, by=36, bw=34, bh=26;
-constexpr int px=70, py=65, pw=500, ph=340;
+constexpr int px=234, py=65, pw=400, ph=240;
+void PlaceWeb(bool show) {
+#ifdef _WIN32
+    if (!show && !webPlace) return;
+    auto* window=Platform::SDLWindow();
+    const HWND hwnd=Platform::NativeWindow();
+    if (show && (!window || !hwnd || (SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN))) {
+        show=false; webState=-1;
+    }
+    if (show) LoadHelpWeb();
+    if (!webPlace) { if (show) webState=-1; return; }
+    RECT r{};
+    if (!hwnd || !GetClientRect(hwnd,&r)) { webState=-1; return; }
+    const int width=r.right-r.left, height=r.bottom-r.top;
+    const int x=(px+8)*width/640, y=(py+35)*height/480;
+    const int w=(pw-16)*width/640, h=(ph-75)*height/480;
+    const int result=webPlace(hwnd,webCache.c_str(),x,y,w,h,show?1:0);
+    if (show) webState=result;
+#else
+    if (show) webState=-1;
+#endif
+}
 const char* const topics[] = {
     "게임 시작 및 조작법", "직업 및 전직", "블러드캐슬", "데빌스퀘어",
     "카오스 조합 및 강화", "VIP 및 자동 젠", "스톤 및 레나",
@@ -798,10 +847,11 @@ void Button(int x,int y,int w,int h,const char* text,bool active=false) {
     Text(x+2,y+5,w-4,text,true);
 }
 }
+void HideWeb() { opened=false; swallow=false; captured=false; PlaceWeb(false); }
 bool CapturesMouse() { return SceneFlag==5 && captured; }
 bool UpdateMouse() {
     captured=false;
-    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { opened=false; swallow=false; return false; }
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return false; }
     if (swallow) {
         captured=true;
         MouseLButtonPush=0;
@@ -813,15 +863,17 @@ bool UpdateMouse() {
     if (!opened && !button) return false;
     captured=true;
     if (MouseLButtonPush) {
-        if (button) { opened=!opened; browserError=false; }
+        if (button) { opened=!opened; if (opened) wantWeb=true; }
         else if (opened) {
             if (Hit(px+pw-28,py+5,23,23)) opened=false;
-            else if (Hit(px+10,py+44,128,9*27)) page=((int)MouseY-py-44)/27;
-            else if (Hit(px+151,py+ph-42,pw-162,25)) {
-                browserError=!SDL_OpenURL("https://n2il.myds.me:8085/help");
+            else if (webState!=2 && Hit(px+10,py+40,44,24)) page=(page+8)%9;
+            else if (webState!=2 && Hit(px+pw-54,py+40,44,24)) page=(page+1)%9;
+            else if (Hit(px+10,py+ph-33,pw-20,25)) {
+                wantWeb=!wantWeb; webState=0;
             }
             else if (!Hit(px,py,pw,ph)) opened=false;
         }
+        if (!opened || !wantWeb) PlaceWeb(false);
         MouseLButtonPush=0;
         MouseLButtonPop=0;
         swallow=true;
@@ -829,8 +881,11 @@ bool UpdateMouse() {
     return true;
 }
 void Render() {
-    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { opened=false; swallow=false; captured=false; return; }
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return; }
+    PlaceWeb(opened && wantWeb);
+    if (!opened || !wantWeb) webState=0;
     const auto oldText=m_dwTextColor, oldBack=m_dwBackColor;
+    const auto oldFont=gFont.CurrentFont(gFont.GetTextDC());
     gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_NORMAL));
     // Graphic MU monogram, drawn from pixels; no font or external texture needed.
     const bool hot=Hit(bx,by,bw,bh)||opened;
@@ -848,15 +903,22 @@ void Render() {
     if (opened) {
         Rect(px-1,py-1,pw+2,ph+2,0.65f,0.48f,0.26f);
         Rect(px,py,pw,ph,0.07f,0.08f,0.10f);
-        Text(px+10,py+12,pw-50,"MU-Linux 게임 도움말");
+        gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_HELP));
+        Text(px+10,py+9,pw-50,"MU-Linux 게임 도움말");
         Button(px+pw-28,py+5,23,23,"X");
-        for (int i=0;i<9;++i) Button(px+10,py+44+i*27,128,25,topics[i],i==page);
-        Text(px+151,py+48,pw-162,topics[page]);
+        if (webState!=2 || !wantWeb) {
+        Button(px+10,py+40,44,24,"<");
+        Button(px+pw-54,py+40,44,24,">");
+        char heading[128];
+        std::snprintf(heading,sizeof(heading),"%d/9  %s",page+1,topics[page]);
+        Text(px+58,py+44,pw-116,heading,true);
         for (int i=0;i<6 && lines[page][i];++i)
-            Text(px+151,py+83+i*25,pw-162,lines[page][i]);
-        Button(px+151,py+ph-42,pw-162,25,"웹 상세 도움말 보기");
-        if (browserError) Text(px+151,py+ph-65,pw-162,"브라우저 열기 실패: 홈페이지 도움말을 이용하세요.");
+            Text(px+12,py+73+i*21,pw-24,lines[page][i]);
+        }
+        const char* webLabel = !wantWeb ? "웹 도움말 보기" : webState==2 ? "기본 도움말 보기" : webState==1 ? "웹 연결 중 / 기본 도움말" : "웹 연결 불가 / 기본 도움말";
+        Button(px+10,py+ph-33,pw-20,25,webLabel);
     }
+    gFont.SelectFont(gFont.GetTextDC(),oldFont);
     m_dwTextColor=oldText;
     m_dwBackColor=oldBack;
     Gfx::Color4f(1,1,1,1);

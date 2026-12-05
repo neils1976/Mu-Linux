@@ -27,6 +27,7 @@
 //   buffer de envío @ 0x055ca16c  (máx 0x2001, cola de WSAEWOULDBLOCK)
 
 #include "stdafx.h"
+#include "ui/CustomHelp.h"
 #include "platform/UserPath.h"
 #include "platform/SessionLog.h"
 #include "app/core/DataPrefetch.h"
@@ -874,6 +875,7 @@ int main(int, [[maybe_unused]] char** argv)
 
     // IDA WinMain 0x42207B: la limpieza de salida va acá, después del bucle de
     // mensajes (DestroyWindow 0x4145C0: fuentes, widgets y la música).
+    CustomHelp::HideWeb();
     Game_DestroyWindow();
     Platform::GetWindow().Shutdown();
     DbgLog_Finish();

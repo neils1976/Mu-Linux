@@ -163,11 +163,15 @@ uint Scene_Login(void)
         // o sea el VALOR del global como puntero en vez de la direccion del buffer
         // (DAT_07d4ac7c = GlobalText[450]; DAT_07d4b4b0 = [457] ya estaba mapeado y
         // 0x07d4b4b0 - 0x07d4ac7c = 2100 = 7*300).
-        UI_RenderText(0xe3, iVar3 + 0x32, GlobalText[450], (LPSIZE)0x0, '\0', 0);
+        UI_RenderText(0xe3, iVar3 + 0x32, (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "아이디" : GlobalText[450]), (LPSIZE)0x0, '\0', 0);
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_LOGIN));
         UI_RenderInputField(0x127, iVar3 + 0x32, 0);
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
         // Password field
-        UI_RenderText(0xe3, iVar3 + 0x48, GlobalText[451], (LPSIZE)0x0, '\0', 0);
+        UI_RenderText(0xe3, iVar3 + 0x48, (gUserSettings.GetLanguage() == USER_LANG_KOREAN ? "비밀번호" : GlobalText[451]), (LPSIZE)0x0, '\0', 0);
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_LOGIN));
         UI_RenderInputField(0x127, iVar3 + 0x48, 1);
+        gFont.SelectFont(gFont.GetTextDC(), gFont.GetFont(FONT_NORMAL));
 
         // OK button hit-test
         tStack_74.cx = iVar3 + 0x5f;

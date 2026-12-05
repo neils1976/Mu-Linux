@@ -79,6 +79,8 @@ void CFont::Create(DWORD windowWidth)
                                            cfg.italic, cfg.underline, cfg.strikeOut,
                                            cfg.charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                                            cfg.quality, pitch, cfg.faceName);
+        m_Fonts[FONT_HELP] = CreateFontA((std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "Arial");
+        m_Fonts[FONT_LOGIN] = CreateFontA((std::min)(20, (std::max)(14, m_Height)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "Arial");
         CreatePortableFonts(windowWidth);
         return;
     }
@@ -102,6 +104,8 @@ void CFont::Create(DWORD windowWidth)
     m_Fonts[FONT_BOLD]   = CreateFontA(fontSize, 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "Arial");
     // IDA WinMain 0x41F151: el doble de la base (m_Height - 1), bold.
     m_Fonts[FONT_BIG]    = CreateFontA(2 * (fontSize - 1), 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "Arial");
+        m_Fonts[FONT_HELP] = CreateFontA((std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "Arial");
+        m_Fonts[FONT_LOGIN] = CreateFontA((std::min)(20, (std::max)(14, m_Height)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "Arial");
     CreatePortableFonts(windowWidth);
 #endif
 }
@@ -229,13 +233,17 @@ void CFont::CreatePortableFonts(DWORD windowWidth)
     Platform::SDLFont::SetAntialias(cfg.present && cfg.quality != NONANTIALIASED_QUALITY);
     TextEngine::SetColorEmoji(gUserSettings.GetColorEmoji());
     for (int i = 0; i < MAX_FONT_TYPES; ++i) {
-        const int height = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const bool dedicated = i == FONT_HELP || i == FONT_LOGIN;
+        const int height = i == FONT_HELP ? (std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)) :
+            i == FONT_LOGIN ? (std::min)(20, (std::max)(14, m_Height)) :
+            i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const bool bold = !dedicated && (i != FONT_NORMAL || (cfg.present && cfg.bold));
         std::string error;
-        if (!portableFonts[i].LoadFamily(cfg.present ? cfg.faceName : "Arial",
-            i != FONT_NORMAL || (cfg.present && cfg.bold), cfg.present && cfg.italic, height,
-            cfg.present ? cfg.width : 0, cfg.present && cfg.underline, cfg.present && cfg.strikeOut, error))
+        if (!portableFonts[i].LoadFamily(dedicated ? "Arial" : cfg.present ? cfg.faceName : "Arial",
+            bold, !dedicated && cfg.present && cfg.italic, height,
+            !dedicated && cfg.present ? cfg.width : 0, !dedicated && cfg.present && cfg.underline, !dedicated && cfg.present && cfg.strikeOut, error))
             throw std::runtime_error(error);
-        portableStacks[i].Reset(&portableFonts[i], height, i != FONT_NORMAL || (cfg.present && cfg.bold));
+        portableStacks[i].Reset(&portableFonts[i], height, bold);
     }
     // Las entradas del atlas apuntan a las caras anteriores.
     TextAtlas::Release();

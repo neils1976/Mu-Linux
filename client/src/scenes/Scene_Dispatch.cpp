@@ -22,6 +22,7 @@
 #include "stdafx.h"
 #include "platform/ISocket.h"
 #include "scenes/Scene_Dispatch.h"
+#include "ui/CustomHelp.h"
 #include "scenes/Scene_Intro.h"
 #include "scenes/Scene_Loading.h"
 #include "game/core/Game_MainLoop.h"
@@ -47,6 +48,7 @@ void __cdecl Scene_Dispatch(HDC param_1)
     }
 
     // ── SCENE DISPATCH ────────────────────────────────────────────────────────
+    if (SceneFlag != 5) CustomHelp::HideWeb();
     switch (SceneFlag) {
     case 1: Scene_Intro(param_1);    break;
     case 2:

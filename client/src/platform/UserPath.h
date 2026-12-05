@@ -81,7 +81,17 @@ inline void PrepareUserDir()
         return;
     }
     GetFileSystem().EnsureDirectory("User");
-    UserPathDetail::CopyIfMissing("Config.ini", "User/Config.ini");
+    // Prefer the existing user settings. Keep any old template as a recovery backup.
+    if (!UserPathDetail::FileExists("User/Config.ini")) {
+        // Same filesystem: rename preserves all bytes and avoids a partial copy.
+        std::rename("Config.ini", "User/Config.ini");
+        if (!UserPathDetail::FileExists("User/Config.ini"))
+            UserPathDetail::CopyIfMissing("Config.ini", "User/Config.ini");
+    }
+    if (UserPathDetail::FileExists("User/Config.ini") &&
+        UserPathDetail::FileExists("Config.ini") &&
+        !UserPathDetail::FileExists("User/Config.ini.legacy"))
+        std::rename("Config.ini", "User/Config.ini.legacy");
     UserPathDetail::CopyIfMissing("System/Macro.txt", "User/Macro.txt");
     UserPathDetail::CopyIfMissing("Data/Macro.txt", "User/Macro.txt");
     if (!GetFileSystem().Exists("User/Cache") && GetFileSystem().Exists("Cache"))

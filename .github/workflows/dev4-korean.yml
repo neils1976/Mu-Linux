@@ -138,7 +138,7 @@ jobs:
 
       - name: Build launcher
         run: |
-          cmake --build build/launcher --config Release --target launcher --parallel 4
+          cmake --build build/launcher --config Release --target launcher MuHelpWebView --parallel 4
 
       - name: Verify launcher
         shell: pwsh
@@ -147,11 +147,16 @@ jobs:
           if (!(Test-Path $exe)) { throw "launcher.exe missing" }
           Get-Item $exe
           Get-FileHash $exe -Algorithm SHA256
+          $dll = "build/launcher/Release/MuHelpWebView.dll"
+          if (!(Test-Path $dll)) { throw "MuHelpWebView.dll missing" }
+          Get-FileHash $dll -Algorithm SHA256
 
       - uses: actions/upload-artifact@v6
         with:
           name: DEV4-KO-launcher
-          path: build/launcher/Release/launcher.exe
+          path: |
+            build/launcher/Release/launcher.exe
+            build/launcher/Release/MuHelpWebView.dll
           if-no-files-found: error
 
   executables:
@@ -175,8 +180,9 @@ jobs:
         run: |
           test -s out/main.exe
           test -s out/launcher.exe
+          test -s out/MuHelpWebView.dll
           cd out
-          sha256sum main.exe launcher.exe > SHA256SUMS.txt
+          sha256sum main.exe launcher.exe MuHelpWebView.dll > SHA256SUMS.txt
           ls -lh
           cat SHA256SUMS.txt
 
