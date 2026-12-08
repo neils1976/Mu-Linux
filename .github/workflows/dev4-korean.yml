@@ -2,6 +2,13 @@ name: DEV4 KO Windows Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - dev4-ko-0.97.52
+    paths:
+      - 'client/**'
+      - '.github/workflows/dev4-korean.yml'
+      - '.github/scripts/vcpkg_cache.py'
 
 permissions:
   contents: read
