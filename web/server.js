@@ -1973,6 +1973,31 @@ app.post('/admin/server-control/disconnect', requireAdmin, requireAdminPasswordC
   }catch(e){res.status(503).json({error:e.message});}finally{muB2Gate.busy=false;}
 });
 
+
+// DEV4: authenticated system update management.
+function requireSystemUpdateAdmin(req, res, next) {
+  return requireAdmin(req, res, function (err) {
+    if (err) return next(err);
+    return requireAdminPasswordChange(req, res, next);
+  });
+}
+
+require('./lib/system-update')
+  .registerSystemUpdateRoutes(
+    app,
+    requireSystemUpdateAdmin
+  );
+
+app.get(
+  '/admin/system-update',
+  requireAdmin,
+  requireAdminPasswordChange,
+  (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.render('admin_system_update');
+  }
+);
+
 app.get('/admin/server-editor', requireAdmin, requireAdminPasswordChange, (req, res) => {
   res.render('admin_server_editor');
 });

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>서버 버전 업데이트</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #111827;
+      color: #e5e7eb;
+      font-family: Arial, sans-serif;
+    }
+
+    .update-wrap {
+      max-width: 1100px;
+      margin: auto;
+    }
+
+    .update-card {
+      background: #1f2937;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .update-grid {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+
+    .update-label {
+      color: #9ca3af;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .update-version {
+      font-size: 30px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+      margin-bottom: 8px;
+    }
+
+    .update-latest {
+      color: #6ee7b7;
+    }
+
+    .update-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid #374151;
+    }
+
+    .update-row:last-child {
+      border-bottom: 0;
+    }
+
+    .update-button {
+      display: inline-block;
+      border: 1px solid #4b5563;
+      border-radius: 6px;
+      background: #374151;
+      color: white;
+      padding: 12px 18px;
+      text-decoration: none;
+      cursor: pointer;
+      font-size: 14px;
+      margin: 4px;
+    }
+
+    .update-button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .update-message {
+      padding: 12px;
+      border-left: 3px solid #34d399;
+      background: #172f2a;
+      margin-bottom: 16px;
+    }
+
+    .update-notes {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: 460px;
+      overflow-y: auto;
+      line-height: 1.6;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .update-error {
+      color: #fca5a5;
+    }
+
+    .update-muted {
+      color: #9ca3af;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+
+<body>
+<main class="update-wrap">
+
+  <a href="/admin/server-editor"
+     class="update-button">
+    서버 에디터 돌아가기
+  </a>
+
+  <a href="/admin"
+     class="update-button">
+    관리자 홈
+  </a>
+
+  <h1>서버 버전 업데이트</h1>
+
+  <div id="mu-update-message"
+       class="update-message">
+    버전 정보를 불러오는 중입니다.
+  </div>
+
+  <div class="update-grid">
+
+    <section class="update-card">
+      <div class="update-label">
+        현재 설치 버전
+      </div>
+      <div class="update-version"
+           id="mu-update-installed">-</div>
+      <div id="mu-update-custom">-</div>
+    </section>
+
+    <section class="update-card">
+      <div class="update-label">
+        최신 공식 버전
+      </div>
+      <div class="update-version update-latest"
+           id="mu-update-latest">-</div>
+      <div id="mu-update-published">-</div>
+    </section>
+
+    <section class="update-card">
+      <div class="update-label">
+        개발 중인 버전
+      </div>
+      <div class="update-version"
+           id="mu-update-development">-</div>
+    </section>
+
+  </div>
+
+  <section class="update-card">
+
+    <h2>업데이트 상태</h2>
+
+    <div class="update-row">
+      <span>빌드 상태</span>
+      <span id="mu-update-build">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>테스트 상태</span>
+      <span id="mu-update-test">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>개발 버전 배포 상태</span>
+      <span id="mu-update-deployment">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>마지막 버전 확인</span>
+      <span id="mu-update-checked">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>버전 조회 상태</span>
+      <span id="mu-update-check-status">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>마지막 확인 당시 서버 상태</span>
+      <span id="mu-update-server">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>서버 상태 확인 시간</span>
+      <span id="mu-update-server-asof">-</span>
+    </div>
+
+    <div class="update-row">
+      <span>자동 확인</span>
+      <span>매일 오전 4시 (설정 예정)</span>
+    </div>
+
+    <div class="update-row">
+      <span>자동 설치</span>
+      <span>사용 안 함</span>
+    </div>
+
+    <p id="mu-update-error"
+       class="update-error"></p>
+
+    <button type="button"
+            class="update-button"
+            id="mu-update-refresh">
+      상태 새로고침
+    </button>
+
+    <button type="button"
+            class="update-button"
+            disabled>
+      신규 버전 확인
+    </button>
+
+    <button type="button"
+            class="update-button"
+            disabled>
+      버전 업데이트
+    </button>
+
+    <button type="button"
+            class="update-button"
+            disabled>
+      이전 버전 복구
+    </button>
+
+    <p class="update-muted">
+      업데이트 및 복구 기능은 자동 빌드,
+      백업, 격리 테스트 시스템 검증 후
+      활성화됩니다.
+    </p>
+
+  </section>
+
+  <section class="update-card">
+    <h2>공식 릴리스 변경사항</h2>
+    <pre class="update-notes"
+         id="mu-update-notes">-</pre>
+    <a class="update-button"
+       href="https://github.com/EmanuelCatania/Mu-Linux/releases"
+       target="_blank"
+       rel="noopener noreferrer">
+      공식 릴리스 열기
+    </a>
+  </section>
+
+</main>
+
+<script src="/js/system-update.js"></script>
+</body>
+</html>
