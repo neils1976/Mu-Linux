@@ -46,48 +46,33 @@
     <table class="table">
       <thead>
         <tr>
-          <th class="account-num">#</th>
           <% [
-            ['user', t('Usuario')],
-            ['name', t('Nombre')],
-            ['email', 'Email'],
-            ['level', t('Nivel')],
-            ['status', t('Estado')],
+            ['user', language === 'ko' ? '이름' : t('Usuario')],
+            ['level', language === 'ko' ? '레벨' : t('Nivel')],
             ['online', 'Online'],
-            ['ip', 'IP'],
-            ...(acquisitionEnabled ? [['source', t('Origen')]] : []),
-            ['created', t('Creado')],
-            ['login', t('Ultimo login')]
+            ['ip', 'IP']
           ].forEach(([key, label]) => { %>
             <th>
               <a class="sort-link<%= sort === key ? ' is-active' : '' %>" href="/admin/accounts?<%= new URLSearchParams({ ...(q ? { q } : {}), ...(src ? { src } : {}), sort: key, dir: sort === key && dir === 'asc' ? 'desc' : 'asc' }) %>"><%= label %><%= sort === key ? (dir === 'asc' ? ' ↑' : ' ↓') : '' %></a>
             </th>
           <% }) %>
           <th><%= t("Personajes") %></th>
+          <% [["created",t("Creado")],["login",t("Ultimo login")]].forEach(([key,label])=>{ %><th><a href="/admin/accounts?<%= new URLSearchParams({q,src,sort:key,dir:sort===key&&dir==="asc"?"desc":"asc"}) %>"><%= label %></a></th><% }) %>
           <th><%= t("Acciones") %></th>
         </tr>
       </thead>
       <tbody>
         <% accounts.forEach((item, index) => { %>
           <tr>
-            <td class="account-num"><%= index + 1 %></td>
             <td><%= item.memb___id %></td>
-            <td><%= item.memb_name %></td>
-            <td><%= item.mail_addr || '-' %></td>
-            <td><%= item.AccountLevel %></td>
-            <td><%= t(String(item.bloc_code) === '1' ? 'Bloqueado' : 'OK') %></td>
-            <td><%= item.ConnectStat === 1 ? 'Online' : 'Offline' %></td>
+            <td><%= Number(item.AccountLevel) === 0 ? (language === "ko" ? "일반" : "Normal") : "VIP " + item.AccountLevel %></td>
+            <td><%= Number(item.ConnectStat) === 1 ? 'Online' : 'Offline' %></td>
             <td class="account-ip" title="<%= item.IP ? item.countryName : t('Sin IP: la cuenta nunca entro al juego.') %>">
               <% if (geoEnabled && item.countryFlag) { %>
                 <img src="<%= item.countryFlag %>" alt="<%= t(item.countryName) %>" title="<%= t(item.countryName) %>" class="account-flag" width="22" height="16" loading="lazy">
               <% } %>
-              <%= item.displayIp || '-' %>
+              <%= item.IP || '-' %>
             </td>
-            <% if (acquisitionEnabled) { %>
-              <td class="account-source" title="<%= item.sourceTitle %>"><%= item.sourceLabel || '—' %></td>
-            <% } %>
-            <td class="account-when"><%= item.createdLabel || '—' %></td>
-            <td class="account-when"><%= item.loginLabel || '—' %></td>
             <td class="account-characters">
               <% if (!item.characters.length) { %>
                 <span class="muted"><%= t("Sin personajes") %></span>
@@ -100,8 +85,11 @@
                 <% }) %>
               <% } %>
             </td>
+            <td class="account-when"><%= item.createdLabel || '—' %></td>
+            <td class="account-when"><%= item.loginLabel || '—' %></td>
             <td class="actions">
               <a href="/admin/accounts/<%= item.memb___id %>"><%= t("Editar") %></a>
+<% if (Number(item.ConnectStat) === 1) { %><button type="button" data-kick-account="<%= item.memb___id %>">접속 종료</button><% } %>
             </td>
           </tr>
         <% }) %>
@@ -110,4 +98,5 @@
   <% } %>
 </section>
 
+<script src="/js/kick.js" defer></script>
 <%- include('partials/footer') %>

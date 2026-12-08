@@ -2,21 +2,21 @@
 
 <section class="card">
   <div class="row-between">
-    <h2><%= t("Recetas del Chaos") %></h2>
+    <h2><%= "커스텀 카오스 조합 레시피" %></h2>
     <div class="admin-links">
-      <a class="button-link" href="/admin/server-editor"><%= t("Editor servidor") %></a>
-      <a class="button-link" href="/admin/server-editor/chaosmix"><%= t("Abrir CFG chaos mix") %></a>
-      <a class="button-link" href="/admin/logout"><%= t("Salir") %></a>
+      <a class="button-link" href="/admin/server-editor"><%= "서버 에디터" %></a>
+      <a class="button-link" href="/admin/server-editor/chaosmix"><%= "기본 카오스 조합 설정" %></a>
+      <a class="button-link" href="/admin/logout"><%= "로그아웃" %></a>
     </div>
   </div>
 
   <% if (!editorEnabled) { %>
     <div class="alert">
-      <%= t("El editor del servidor esta deshabilitado. Para activarlo, inicia el stack con") %>
-      <code>EDITOR_ENABLED=1</code> <%= t("y el compose del editor.") %>
+      <%= "서버 에디터가 비활성화되어 있습니다. 활성화하려면 다음 설정이 필요합니다." %>
+      <code>EDITOR_ENABLED=1</code> <%= "및 에디터 Compose 설정" %>
     </div>
   <% } else { %>
-    <p class="muted"><%= t("Recetas nuevas para la máquina del Chaos, guardadas en Data/ChaosMix/Recipes.toml. Las nueve del 0.97k siguen en el server y ganan si el chaos box coincide con una de ellas. Si la mezcla falla se pierden los ingredientes.") %></p>
+    <p class="muted"><%= "커스텀 조합 레시피입니다. 기본 조합과 재료가 일치하면 기본 조합이 우선 적용됩니다. 조합 실패 시 재료가 소멸합니다." %></p>
     <div id="chaos-recipes-editor"></div>
   <% } %>
 </section>

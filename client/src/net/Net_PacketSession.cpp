@@ -10,6 +10,7 @@
 #include "ui/MiniMap.h"
 #include "ui/EventTimer.h"
 #include "ui/MoveList.h"
+#include "ui/CustomHelp.h"
 
 
 // IDA: ClearInventory (0x004CBDF0).  El nombre viejo del port
@@ -61,6 +62,7 @@ void ClearInventory(void)
 void UpdateWindowsMouse(void)
 {
   undefined4 uVar1;
+  if (CustomHelp::CapturesMouse()) return;
 
   // DESVIACION (DLL Interface.cpp): capturar el mouse del panel de eventos.
   gEventTimer.UpdateMouse();

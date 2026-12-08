@@ -86,7 +86,7 @@ public:
 
 	bool ItemDrop(int index, int level, float dur, int x, int y, BYTE SkillOption, BYTE LuckOption, BYTE AddOption, BYTE ExceOption, DWORD serial, int aIndex, BYTE glow = ITEM_GLOW_NONE);
 
-	bool CheckItemGive(int aIndex, int index);
+	bool CheckItemGive(int aIndex, int index, bool notify = true);
 
 	void ItemGive(int aIndex, int index);
 

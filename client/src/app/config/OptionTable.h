@@ -88,8 +88,8 @@ constexpr const char* kRenderBackendNames[] = { "OpenGL", "WebGPU", "DirectX 12"
 constexpr int kRenderBackendCount = 5;
 
 // [Language] LangSelection, en el orden de eUserLanguage.
-constexpr const char* kLanguageSuffixes[] = { "Eng", "Spn", "Por" };
-constexpr int kLanguageCount = 3;
+constexpr const char* kLanguageSuffixes[] = { "Eng", "Spn", "Por", "Kor" };
+constexpr int kLanguageCount = 4;
 
 // [Antilag], en el orden de eAntilag.  0|1, por defecto 0.
 constexpr const char* kAntilagKeys[] = {

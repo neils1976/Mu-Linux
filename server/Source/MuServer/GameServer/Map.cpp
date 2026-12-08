@@ -423,7 +423,7 @@ bool CMap::ItemDrop(int index, int level, float dur, int x, int y, BYTE SkillOpt
 	return false;
 }
 
-bool CMap::CheckItemGive(int aIndex, int index)
+bool CMap::CheckItemGive(int aIndex, int index, bool notify)
 {
 	if (MAP_ITEM_RANGE(index) == 0)
 	{
@@ -468,7 +468,7 @@ bool CMap::CheckItemGive(int aIndex, int index)
 		}
 	}
 
-	if (!loot)
+	if (!loot && notify)
 	{
 		gNotice.GCNoticeSend(lpObj->Index, 1, gMessage.GetTextMessage(107, lpObj->Lang));
 	}

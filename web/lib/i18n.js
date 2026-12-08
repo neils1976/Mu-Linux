@@ -1,5 +1,5 @@
-const catalogs = { es: require('../locales/es.json'), en: require('../locales/en.json'), pt: require('../locales/pt.json'), uk: require('../locales/uk.json') };
-const locales = { es: 'es-ES', en: 'en-US', pt: 'pt-BR', uk: 'uk-UA' };
+const catalogs = { ko: require('../locales/ko.json'), es: require('../locales/es.json'), en: require('../locales/en.json'), pt: require('../locales/pt.json'), uk: require('../locales/uk.json') };
+const locales = { ko: 'ko-KR', es: 'es-ES', en: 'en-US', pt: 'pt-BR', uk: 'uk-UA' };
 function translator(language) {
   const catalog = catalogs[language] || catalogs.es;
   return (value) => {
@@ -10,9 +10,7 @@ function translator(language) {
   };
 }
 function resolveLanguage(req, defaultLanguage) {
-  if (req.path.startsWith('/admin')) return defaultLanguage;
-  if (req.method === 'GET' && typeof req.query.lang === 'string' && Object.hasOwn(locales, req.query.lang)) req.session.language = req.query.lang;
-  return Object.hasOwn(locales, req.session.language) ? req.session.language : defaultLanguage;
+  return 'ko';
 }
 function registerCatalogs(app) {
   app.get('/locales/:language.js', (req, res) => {

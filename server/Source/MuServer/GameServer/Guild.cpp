@@ -710,11 +710,33 @@ void CGuild::GCGuildViewportDeleteSend(int aIndex)
 
 void CGuild::GDGuildMemberGetInfoSend(int aIndex, char* Name)
 {
-	SDHP_GUILD_MEMBER_GET_INFO_SEND pMsg;
+	SDHP_GUILD_MEMBER_GET_INFO_SEND pMsg = {};
 
 	pMsg.header.set(0x07, 0x05, sizeof(pMsg));
 
 	TextField::CopyString(pMsg.Name, Name);
+
+    TextField::CopyString(
+        pMsg.AdminGuildAccount,
+        gObj[aIndex].Account
+    );
+
+    static_assert(
+        sizeof(gServerInfo.m_GuildInsertMaxUser) /
+        sizeof(gServerInfo.m_GuildInsertMaxUser[0]) == 4,
+        "Admin guild account-level array mismatch"
+    );
+
+    pMsg.AdminGuildAllowed =
+        gGuildManager.HasActiveAdminGuildWar()
+        ? 0 : 1;
+
+    for (int n = 0; n < 4; n++)
+    {
+        pMsg.AdminGuildMaxUsers[n] =
+            gServerInfo.m_GuildInsertMaxUser[n];
+    }
+
 
 	gDataServerConnection.DataSend((BYTE*)&pMsg, pMsg.header.size);
 }

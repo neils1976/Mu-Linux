@@ -48,6 +48,7 @@ enum eUserLanguage {
     USER_LANG_ENGLISH = 0,
     USER_LANG_SPANISH,
     USER_LANG_PORTUGUESE,
+    USER_LANG_KOREAN,
     MAX_USER_LANGUAGE
 };
 
@@ -84,7 +85,7 @@ enum eAntilag {
 // CFont usa la fuente del binario (Arial, alto según la resolución).
 struct UserFontSettings {
     bool present      = false;
-    char faceName[32] = "Verdana";
+    char faceName[32] = "NanumGothic-Regular.ttf";
     int  height       = 13;                       // tope 25, como el DLL
     int  bold         = 0;
     int  italic       = 0;
@@ -272,7 +273,7 @@ private:
     int  m_MusicLevel  = -1;
     bool m_Antilag[MAX_ANTILAG] = {};
     bool m_PvPWithoutControl = false;
-    int  m_Language = USER_LANG_DEFAULT;
+    int  m_Language = USER_LANG_KOREAN;
     bool m_TextShadow = false;
     bool m_TextOutline = false;
     bool m_ColorEmoji = true;

@@ -43,8 +43,9 @@
       <div class="collapse navbar-collapse justify-content-center" id="mainNav">
         <ul class="navbar-nav mb-2 mb-lg-0">
           <li class="nav-item"><a href="/" class="nav-link text-white <%= page === 'home' ? 'active' : '' %>"><%= t("Inicio") %></a></li>
-          <li class="nav-item"><a href="/rankings" class="nav-link text-white <%= page === 'rankings' ? 'active' : '' %>">Rankings</a></li>
+          <li class="nav-item"><a href="/rankings" class="nav-link text-white <%= page === 'rankings' ? 'active' : '' %>">랭킹</a></li>
           <li class="nav-item"><a href="/download" class="nav-link text-white <%= page === 'download' ? 'active' : '' %>"><%= t("Descargas") %></a></li>
+          <li class="nav-item"><a href="/help" class="nav-link text-white <%= page === 'help' ? 'active' : '' %>">도움말</a></li>
           <% if (playEnabled) { %><li class="nav-item"><a href="/play" class="nav-link text-white play-link <%= page === 'play' ? 'active' : '' %>"><%= t("Jugar") %><span class="play-ribbon">BETA</span></a></li><% } %>
         </ul>
       </div>
@@ -54,14 +55,15 @@
   <div class="offcanvas offcanvas-start w-100" tabindex="-1" id="offcanvasNavbar" aria-labelledby="offcanvasNavbarLabel">
     <div class="offcanvas-header border-bottom">
       <h5 class="offcanvas-title" id="offcanvasNavbarLabel"><%= t("Menu") %></h5>
-      <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+      <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="닫기"></button>
     </div>
 
     <div class="offcanvas-body">
       <ul class="navbar-nav">
         <li class="nav-item"><a href="/" class="nav-link"><%= t("Inicio") %></a></li>
-        <li class="nav-item"><a href="/rankings" class="nav-link">Rankings</a></li>
+        <li class="nav-item"><a href="/rankings" class="nav-link">랭킹</a></li>
         <li class="nav-item"><a href="/download" class="nav-link"><%= t("Descargas") %></a></li>
+          <li class="nav-item"><a href="/help" class="nav-link">도움말</a></li>
         <% if (playEnabled) { %><li class="nav-item"><a href="/play" class="nav-link play-link"><%= t("Jugar") %><span class="play-ribbon">BETA</span></a></li><% } %>
       </ul>
 

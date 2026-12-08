@@ -367,6 +367,23 @@ BYTE CGuildManager::AddGuildMember(int index, char* szGuildName, char* szGuildMe
 		return 3;
 	}
 
+
+    int freeSlot = -1;
+
+    for (int n = 1; n < MAX_GUILD_MEMBER; n++)
+    {
+        if (lpGuildInfo->arGuildMember[n].IsEmpty())
+        {
+            freeSlot = n;
+            break;
+        }
+    }
+
+    if (freeSlot < 0)
+    {
+        return 2;
+    }
+
 #ifndef MYSQL
 	if (gQueryManager.ExecQuery("INSERT INTO GuildMember (Name,G_Name,G_Status) VALUES ('%s','%s',%d)", szGuildMember, szGuildName, btStatus) == false)
 #else
@@ -391,17 +408,9 @@ BYTE CGuildManager::AddGuildMember(int index, char* szGuildName, char* szGuildMe
 
 		GuildMemberInfo.btServer = btServer;
 
-		for (int n = 1; n < MAX_GUILD_MEMBER; n++)
-		{
-			if (lpGuildInfo->arGuildMember[n].IsEmpty() != false)
-			{
-				lpGuildInfo->arGuildMember[n] = GuildMemberInfo;
+		lpGuildInfo->arGuildMember[freeSlot] = GuildMemberInfo;
 
-				return 1;
-			}
-		}
-
-		return 2;
+        return 1;
 	}
 }
 
@@ -420,7 +429,14 @@ BYTE CGuildManager::DelGuildMember(int index, char* szGuildMember)
 
 #else
 
-	gQueryManager.ExecUpdateQuery("DELETE FROM GuildMember WHERE Name='%s'", szGuildMember);
+	if (gQueryManager.ExecUpdateQuery(
+        "DELETE FROM GuildMember WHERE Name='%s'",
+        szGuildMember
+    ) == false)
+    {
+        gQueryManager.Close();
+        return 5;
+    }
 
 #endif
 

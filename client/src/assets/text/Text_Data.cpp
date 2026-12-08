@@ -122,11 +122,23 @@ void __cdecl OpenTextData(void)
 void ComposeGlobalTextLabels(void)
 {
     if (GlobalText[386][0]) {
-        Platform::TextFormat(s__s_On_0056184c,  "%s  On",  GlobalText[386]);  // Auto-attack
-        Platform::TextFormat(s__s_Off_00561854, "%s  Off", GlobalText[386]);
+        if (strlen(GlobalText[386]) + 4 < 32)
+            Platform::TextFormatSecure(s__s_On_0056184c, 32, "%s  On", GlobalText[386]);
+        else
+            Platform::TextCopySecure(s__s_On_0056184c, 32, "Auto attack  On");  // Auto-attack
+        if (strlen(GlobalText[386]) + 5 < 32)
+            Platform::TextFormatSecure(s__s_Off_00561854, 32, "%s  Off", GlobalText[386]);
+        else
+            Platform::TextCopySecure(s__s_Off_00561854, 32, "Auto attack  Off");
     }
     if (GlobalText[387][0]) {
-        Platform::TextFormat(s__s_On_0056185c,  "%s  On",  GlobalText[387]);  // Whisper sound
-        Platform::TextFormat(s__s_Off_00561864, "%s  Off", GlobalText[387]);
+        if (strlen(GlobalText[387]) + 4 < 32)
+            Platform::TextFormatSecure(s__s_On_0056185c, 32, "%s  On", GlobalText[387]);
+        else
+            Platform::TextCopySecure(s__s_On_0056185c, 32, "Whisper sound  On");  // Whisper sound
+        if (strlen(GlobalText[387]) + 5 < 32)
+            Platform::TextFormatSecure(s__s_Off_00561864, 32, "%s  Off", GlobalText[387]);
+        else
+            Platform::TextCopySecure(s__s_Off_00561864, 32, "Whisper sound  Off");
     }
 }

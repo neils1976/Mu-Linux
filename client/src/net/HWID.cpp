@@ -82,6 +82,14 @@ void HWID_Send(void)
 //   pkt[4..7] = int lang (LE DWORD)  ← 0=English, 1=Spanish, 2=Portuguese
 void Lang_Send(int langNum)
 {
+
+    // DEV4: Korean is a local display language.
+    // Keep the existing server language protocol.
+
+    if (langNum == 3)
+        langNum = 0;
+
+
     BYTE pkt[8] = { 0 };
     pkt[0] = 0xC1;     // placeholder (replaced with C3 in send wrapper)
     pkt[1] = 8;        // plaintext size (incl. 4-byte header)

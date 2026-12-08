@@ -9,17 +9,26 @@
 
         <% const clientUrl = downloads?.clientUrl || ''; %>
         <% const patchUrl = downloads?.patchUrl || ''; %>
-        <% const clientSubtitle = downloads?.clientSubtitle || 'Incluye todos los archivos necesarios para jugar.'; %>
-        <% const patchSubtitle = downloads?.patchSubtitle || 'Actualizaciones y fixes manuales.'; %>
+        <% const clientSubtitle = downloads?.clientSubtitle || (language === 'ko' ? '게임 실행에 필요한 모든 파일이 포함되어 있습니다.' : 'Includes all files needed to play.'); %>
+        <% const patchSubtitle = downloads?.patchSubtitle || (language === 'ko' ? '수동 업데이트 및 패치 파일입니다.' : 'Manual updates and fixes.'); %>
         <% const hasDownloads = clientUrl || patchUrl; %>
 
+        <% if (hasDownloads && !session.user) { %>
+          <div class="alert alert-info text-center mb-4">
+            <strong><%= language === 'ko' ? '로그인 후 다운로드하실 수 있습니다.' : 'Please log in to download.' %></strong>
+            <div class="mt-3 d-flex flex-wrap justify-content-center gap-2">
+              <a href="/login?download=1" class="btn btn-primary"><%= t('Ingresar') %></a>
+              <a href="/register" class="btn btn-outline-primary"><%= t('Crear cuenta') %></a>
+            </div>
+          </div>
+        <% } %>
         <div class="row g-4">
           <% if (clientUrl) { %>
             <div class="col-12 col-lg-6">
               <div class="border rounded-3 p-4 h-100">
                 <h5 class="fw-bold mb-2"><%= t("Cliente completo") %></h5>
               <p class="text-muted mb-3"><%= clientSubtitle %></p>
-                <a href="<%= clientUrl %>" class="btn btn-primary"><%= t("Descargar cliente") %></a>
+                <% if (session.user) { %><a href="<%= clientUrl %>" class="btn btn-primary"><%= t("Descargar cliente") %></a><% } else { %><button type="button" class="btn btn-secondary" disabled><%= language === 'ko' ? '로그인 필요' : 'Login required' %></button><% } %>
               </div>
             </div>
           <% } %>
@@ -29,7 +38,7 @@
               <div class="border rounded-3 p-4 h-100">
                 <h5 class="fw-bold mb-2"><%= t("Parches") %></h5>
               <p class="text-muted mb-3"><%= patchSubtitle %></p>
-                <a href="<%= patchUrl %>" class="btn btn-outline-primary"><%= t("Descargar parche") %></a>
+                <% if (session.user) { %><a href="<%= patchUrl %>" class="btn btn-outline-primary"><%= t("Descargar parche") %></a><% } else { %><button type="button" class="btn btn-secondary" disabled><%= language === 'ko' ? '로그인 필요' : 'Login required' %></button><% } %>
               </div>
             </div>
           <% } %>

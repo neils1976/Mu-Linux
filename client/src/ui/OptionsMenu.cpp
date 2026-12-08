@@ -7,6 +7,7 @@
 #include "app/core/Font.h"
 #include "app/core/Window.h"
 #include "assets/text/ClientText.h"
+#include "assets/data/ContentCatalog.h"
 #include "net/HWID.h"
 #include "audio/SoundManager.h"
 #include "platform/Web/WebPage.h"
@@ -27,7 +28,9 @@ struct OptionsLayout {
 };
 using Layout = OptionsLayout;
 
-const char* const LanguageNames[MAX_USER_LANGUAGE] = { "English", "Espa\xC3\xB1" "ol", "Portugu\xC3\xAA" "s" };
+const char* const LanguageNames[MAX_USER_LANGUAGE] = {
+    "English", "Español", "Português", "한국어"
+};
 
 int RowY(int row) { return Layout::Y + row * Layout::Step; }
 
@@ -110,6 +113,9 @@ namespace {
 const char* ToggleValue(bool value)
 {
     const int language = gUserSettings.GetLanguage();
+    if (language == USER_LANG_KOREAN)
+        return value ? "켜기" : "끄기";
+
     if (language == USER_LANG_SPANISH) return value ? "S\xC3\xAD" : "No";
     if (language == USER_LANG_PORTUGUESE) return value ? "Ligado" : "Desligado";
     return value ? "On" : "Off";
@@ -211,7 +217,11 @@ void COptionsMenu::RenderLanguage(float y) const
     const int language = gUserSettings.GetLanguage();
     const char* name = language >= 0 ? LanguageNames[language]
                                      : gClientText.Get(ClientTextId::LanguageDefault);
-    RenderSelector(y, name, language > USER_LANG_DEFAULT, language < MAX_USER_LANGUAGE - 1);
+    RenderSelector(
+        y, name,
+        language == USER_LANG_ENGLISH,
+        language == USER_LANG_KOREAN
+    );
 }
 
 void COptionsMenu::RenderMusicControls(float y) const
@@ -235,6 +245,8 @@ void COptionsMenu::RenderMusicControls(float y) const
 // DLL Language::ReloadLanguage: textos, diálogos y aviso al server.
 void COptionsMenu::ChangeLanguage(int language)
 {
+    if (language == gUserSettings.GetLanguage()) return;
+    gContentCatalog.BeforeLanguageChange();
     gUserSettings.SetLanguage(language);
     OpenTextData();
     OpenDialogData();
@@ -374,10 +386,17 @@ bool COptionsMenu::UpdateGeneral()
     const int width = Layout::Width, height = Layout::Height, x = Layout::X;
     if (LanguageRowVisible()) {
         const int language = gUserSettings.GetLanguage();
-        const int step = UpdateSelector(RowY(row++), language > USER_LANG_DEFAULT,
-                                        language < MAX_USER_LANGUAGE - 1);
+        const int step = UpdateSelector(
+            RowY(row++),
+            language == USER_LANG_ENGLISH,
+            language == USER_LANG_KOREAN
+        );
         if (step != INT_MIN) {
-            if (step) ChangeLanguage(language + step);
+            if (step) ChangeLanguage(
+                step < 0
+                ? USER_LANG_KOREAN
+                : USER_LANG_ENGLISH
+            );
             return true;
         }
     }

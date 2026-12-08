@@ -11,6 +11,8 @@
 #include "stdafx.h"
 #include "game/physics/ClothTypes.h"
 #include "assets/data/ContentCatalog.h"
+#include "assets/data/Dev4KoreanNames.h"
+#include "app/config/UserSettings.h"
 #include "render/Gfx.h"
 #include "platform/IAudio.h"
 #include "game/item/ItemDefines.h"
@@ -691,8 +693,17 @@ char *__cdecl getMonsterName(int type) {
     if (n > 512) n = 512;
     for (int i = 0; i < n; ++i) {
         BYTE *m = &MonsterScript[i * 0x36];
-        if (m[0] == (BYTE)type)
-            return (char *)(m + 1);   // Name en [1]
+        if (m[0] == (BYTE)type) {
+            char* name = reinterpret_cast<char*>(m + 1);
+            if (gUserSettings.GetLanguage() == USER_LANG_KOREAN && memchr(name, 0, 53)) {
+                if (const char* ko = Dev4KoreanDisplay(name, 29)) {
+                    static char translated[512][30] = {};
+                    memcpy(translated[i], ko, strlen(ko) + 1);
+                    return translated[i];
+                }
+            }
+            return name;
+        }
     }
     return NULL;
 }

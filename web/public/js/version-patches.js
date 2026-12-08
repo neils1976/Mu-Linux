@@ -35,7 +35,7 @@
     }
     const response = await fetch(url, init);
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || T('Error del servidor'));
+    if (!response.ok) throw new Error(T(data.error || 'Error del servidor'));
     return data;
   }
 
@@ -85,28 +85,28 @@
     return H`
       <div class="editor-grid">
         <div class="card-sub">
-          <h3>Versión del cliente que instala el launcher</h3>
+          <h3>런처 설치 클라이언트 버전</h3>
           <p><strong>${esc(tag.tag || T('La que trae el launcher'))}</strong></p>
           <p class="muted">${esc(tag.from || T('No hay ninguna elegida: el launcher usa la versión con la que se compiló.'))}</p>
         </div>
         <div class="card-sub">
-          <h3>Parche publicado</h3>
+          <h3>배포된 패치</h3>
           ${m ? H`<p><strong>${esc(m.version)}</strong> · ${esc(T('{n} archivos', { n: m.files }))}</p>
             <p class="muted">${esc(m.requires && m.requires.base ? T('Armado con el cliente {v}', { v: m.requires.base }) : '')}</p>`
-            : H`<p class="muted">Todavía no se publicó ningún parche.</p>`}
+            : H`<p class="muted">아직 배포된 패치가 없습니다.</p>`}
           <p class="muted">${esc(patchState())}</p>
         </div>
         <div class="card-sub">
-          <h3>Versión del cliente que exige el server</h3>
+          <h3>서버 요구 클라이언트 버전</h3>
           <p><strong>${esc(state.serverVersion || '?')}</strong></p>
-          <p class="muted">Sale de GameServerInfo - StartUp.dat (ServerVersion). Si no coincide con la del cliente, los jugadores ven «La versión no coincide».</p>
+          <p class="muted">GameServerInfo - StartUp.dat의 ServerVersion 값입니다. 클라이언트와 일치하지 않으면 버전 불일치 오류가 발생합니다.</p>
         </div>
       </div>
       ${checks.map((c) => `<div class="alert${c.level === 'error' ? '' : ' warning'}">${esc(c.key ? T(c.key, c.params) : T(c.text))}</div>`).join('')}
     `;
   }
 
-  // ── Configuración del launcher ──────────────────────────────────────────────
+  // ── 런처 설정 ──────────────────────────────────────────────
   function releaseOptions(current) {
     const tags = releases.map((r) => r.tag);
     const options = [`<option value="">${esc(T('La que trae el launcher (no cambiar)'))}</option>`];
@@ -126,34 +126,34 @@
     const lines = (list) => esc((list || []).join('\n'));
     return H`
       <div class="card-sub">
-        <h3>Configuración del launcher</h3>
-        <p class="muted">Lo que dejes vacío usa el valor configurado en el server (variables MU_LAUNCHER_*). Al guardar, el server lo firma y lo publica solo.</p>
+        <h3>런처 설정</h3>
+        <p class="muted">빈 항목은 서버 환경변수(MU_LAUNCHER_*)의 설정을 사용합니다. 저장하면 서버가 서명하여 자동 배포합니다.</p>
         <form class="vp-config">
-          <label for="vp-tag">Versión del cliente (base) que instala el launcher</label>
+          <label for="vp-tag">런처가 설치할 기본 클라이언트 버전</label>
           <select id="vp-tag" name="baseTag">${releaseOptions(base.tag || '')}</select>
-          <p class="muted">Tiene que ser la misma versión con la que armaste el parche (su main.exe). Al cambiarla, los jugadores bajan esa versión la próxima vez que abran el launcher.</p>
+          <p class="muted">패치의 main.exe와 동일한 버전이어야 합니다. 변경하면 다음 런처 실행 시 해당 버전을 다운로드합니다.</p>
 
-          <label for="vp-servers">ConnectServers (uno por línea, host:puerto)</label>
+          <label for="vp-servers">접속 서버 (한 줄에 하나, 호스트:포트)</label>
           <textarea id="vp-servers" name="connectServers" rows="2" placeholder="${lines(pub.connectServers) || 'mu.ejemplo.com:44405'}">${lines(c.connectServers)}</textarea>
 
-          <label for="vp-news">Noticias del launcher</label>
+          <label for="vp-news">런처 공지사항</label>
           <textarea id="vp-news" name="news" rows="3" placeholder="${esc(pub.news || '')}">${esc(c.news || '')}</textarea>
 
-          <label for="vp-web">Sitio web del server</label>
+          <label for="vp-web">서버 홈페이지</label>
           <input id="vp-web" name="web" type="text" value="${esc(c.web || '')}" placeholder="${esc(pub.web || 'https://mu.ejemplo.com')}" />
 
           <details>
-            <summary>Opciones avanzadas</summary>
-            <label for="vp-urls">Direcciones de los parches (una por línea)</label>
+            <summary>고급 설정</summary>
+            <label for="vp-urls">패치 주소 (한 줄에 하나)</label>
             <textarea id="vp-urls" name="patchUrls" rows="2" placeholder="${lines(pub.patches && pub.patches.urls)}">${lines(c.patchUrls)}</textarea>
-            <label for="vp-source">Origen de la base (dueño/repo de GitHub o URL)</label>
+            <label for="vp-source">기본 클라이언트 출처 (GitHub 소유자/저장소 또는 URL)</label>
             <input id="vp-source" name="baseSource" type="text" value="${esc(base.source || '')}" placeholder="${esc(pubBase.source || 'EmanuelCatania/Mu-Linux')}" />
-            <label for="vp-key">Clave pública de la base (64 hex)</label>
+            <label for="vp-key">기본 클라이언트 공개키 (16진수 64자)</label>
             <input id="vp-key" name="baseKey" type="text" value="${esc(base.key || '')}" placeholder="${esc(pubBase.key || '')}" />
           </details>
 
           <div class="actions">
-            <button type="submit">Guardar</button>
+            <button type="submit">저장</button>
           </div>
         </form>
       </div>
@@ -173,27 +173,27 @@
       <li>
         <span><code>${esc(f.path)}</code></span>
         <span class="meta">${esc(size(f.size))}</span>
-        <button type="button" class="link-button" data-delete-file="${esc(f.path)}" data-folder="${esc(folder.name)}">Quitar</button>
+        <button type="button" class="link-button" data-delete-file="${esc(f.path)}" data-folder="${esc(folder.name)}">제거</button>
       </li>`).join('');
     return H`
       <div class="card-sub vp-folder" data-folder="${esc(folder.name)}">
         <div class="row-between">
           <h4>${esc(folder.name)} <span class="muted">· ${esc(!folder.files.length ? T('vacío') : pending ? T('pendiente de publicar') : T('publicado'))}</span></h4>
-          <button type="button" class="link-button" data-delete-folder="${esc(folder.name)}">Borrar parche</button>
+          <button type="button" class="link-button" data-delete-folder="${esc(folder.name)}">패치 삭제</button>
         </div>
-        <ul class="list">${files || H`<li><span class="muted">Carpeta vacía: subí archivos.</span></li>`}</ul>
+        <ul class="list">${files || H`<li><span class="muted">빈 폴더입니다. 파일을 업로드하세요.</span></li>`}</ul>
         <div class="vp-drop">
-          <p>Arrastrá acá archivos, carpetas o comprimidos (.zip, .rar, .7z, .tar.gz). Los comprimidos se descomprimen en el parche.</p>
+          <p>파일, 폴더 또는 압축 파일(.zip, .rar, .7z, .tar.gz)을 여기에 끌어 놓으세요. 압축 파일은 패치 폴더에 풀립니다.</p>
           <div class="actions">
-            <label class="vp-pick">Elegir archivos o comprimidos
+            <label class="vp-pick">파일 또는 압축 파일 선택
               <input type="file" multiple data-upload="files" hidden />
             </label>
-            <label class="vp-pick">Elegir una carpeta
+            <label class="vp-pick">폴더 선택
               <input type="file" webkitdirectory directory multiple data-upload="dir" hidden />
             </label>
           </div>
-          <label>Subcarpeta del cliente donde van (opcional)
-            <input type="text" class="vp-dest" placeholder="Vacío: la raíz del cliente (donde está main.exe). Ej: Data/Item" />
+          <label>클라이언트 하위 폴더 (선택)
+            <input type="text" class="vp-dest" placeholder="비워두면 클라이언트 최상위(main.exe 위치). 예: Data/Item" />
           </label>
         </div>
         <div class="vp-progress muted"></div>
@@ -205,11 +205,11 @@
     return H`
       <div class="card-sub">
         <div class="row-between">
-          <h3>Parches</h3>
-          <button type="button" class="vp-new">Nuevo parche</button>
+          <h3>패치 관리</h3>
+          <button type="button" class="vp-new">신규 패치</button>
         </div>
-        <p class="muted">Cada parche es una carpeta con los archivos que cambian, con la misma estructura que el cliente (main.exe en la raíz, Data/…). Podés subir comprimidos (zip, rar, 7z), carpetas o archivos sueltos, todo junto o de a partes. El primer parche tiene que traer el main.exe. Los .toml de Content/ no van en los parches. Cuando una carpeta deja de cambiar, el server la publica sola en menos de un minuto.</p>
-        ${p.folders.length ? p.folders.slice().reverse().map(renderFolder).join('') : H`<p class="muted">No hay parches.</p>`}
+        <p class="muted">각 패치는 변경 파일을 클라이언트와 동일한 구조(main.exe는 최상위, Data/… 등)로 저장한 폴더입니다. 압축 파일, 폴더, 개별 파일을 함께 또는 나누어 올릴 수 있습니다. 첫 패치에는 main.exe가 필요합니다. Content/의 .toml 파일은 패치에 넣지 않습니다. 폴더 변경이 끝나면 일반적으로 1분 이내 자동 배포됩니다.</p>
+        ${p.folders.length ? p.folders.slice().reverse().map(renderFolder).join('') : H`<p class="muted">등록된 패치가 없습니다.</p>`}
         ${p.ignored && p.ignored.length ? `<div class="alert warning">${esc(T('Carpetas con nombre inválido (se ignoran): {list}', { list: p.ignored.join(', ') }))}</div>` : ''}
       </div>`;
   }

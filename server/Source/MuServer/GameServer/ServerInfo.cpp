@@ -1702,6 +1702,17 @@ void CServerInfo::ReadCommonInfo(const char* section, const char* path)
 	this->m_ItemDropRate[3] = GetPrivateProfileInt(section, "ItemDropRate_AL3", 0, path);
 
 	this->m_MoneyDropTime = GetPrivateProfileInt(section, "MoneyDropTime", 0, path);
+	for (int i = 0; i < MAX_ACCOUNT_LEVEL; ++i)
+	{
+		char key[64];
+		snprintf(key, sizeof(key), "AutoZenPickupEnable_AL%d", i);
+		this->m_AutoZenPickupEnable[i] = (GetPrivateProfileInt(section, key, 1, path) == 1);
+		snprintf(key, sizeof(key), "AutoZenPickupRange_AL%d", i);
+		int range = (int)GetPrivateProfileInt(section, key, 1, path);
+		this->m_AutoZenPickupRange[i] = std::max(0, std::min(3, range));
+	}
+	int interval = (int)GetPrivateProfileInt(section, "AutoZenPickupInterval", 200, path);
+	this->m_AutoZenPickupInterval = std::max(100, std::min(1000, interval));
 
 	this->m_MoneyAmountDropRate[0] = GetPrivateProfileInt(section, "MoneyAmountDropRate_AL0", 0, path);
 

@@ -23,6 +23,22 @@ void CGuildManager::AllDelete()
 	this->vGuildList.clear();
 }
 
+
+bool CGuildManager::HasActiveAdminGuildWar()
+{
+    for (auto guild : this->vGuildList)
+    {
+        if (guild != 0 &&
+            (guild->WarState != GUILD_WAR_STATE_NONE ||
+             guild->WarDeclareState != 0))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 GUILD_INFO* CGuildManager::SearchGuild(char* GuildName)
 {
 	for (std::vector<GUILD_INFO*>::iterator it = this->vGuildList.begin(); it != this->vGuildList.end(); it++)

@@ -24,13 +24,13 @@ namespace ServerConfig {
 // ConnectServer: lista de servers y ocupación (F4/02), redirect al GameServer
 // (F4/03). Con puerto 0 no se usa: el cliente conecta directo al GameServer y el
 // select-server muestra una entrada fija.
-constexpr char           ConnectServerIP[]   = "mu.server-pups.space";
+constexpr char           ConnectServerIP[]   = "n2il.myds.me";
 constexpr unsigned short ConnectServerPort   = 44405;
 
 // GameServer: destino directo cuando no hay ConnectServer, y fallback si el
 // ConnectServer no responde. Con ConnectServer, el GameServer al que se salta lo
 // manda el server en el redirect F4/03 (sale de su ServerList.dat).
-constexpr char           GameServerIP[]      = "mu.server-pups.space";
+constexpr char           GameServerIP[]      = "n2il.myds.me";
 constexpr unsigned short GameServerPort      = 55901;
 
 // Identidad del server (ver arriba). ClientVersion acepta "0.97.11" o "09711".
@@ -44,6 +44,6 @@ constexpr char           ClientVersion[]     = "0.97.40";
 // User/Cache/<server>/server.pub, que se puede editar.  Con clave, ésa es la
 // raíz y ningún archivo la pisa; si está mal escrita no se conecta a ningún
 // server (ver net/ServerTrust.h).
-constexpr char           ServerPublicKey[]   = "833f46a15d5868668ad59a817b4a470fb212e0defdfc5431c32a75e60fc1a528";
+constexpr char           ServerPublicKey[]   = "1fa07a2549396867eff5c561a16b919633b3c918ec07b3dab0e22e997182860b";
 
 } // namespace ServerConfig

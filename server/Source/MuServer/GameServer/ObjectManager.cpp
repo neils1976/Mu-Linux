@@ -20,6 +20,7 @@
 #include "JSProtocol.h"
 #include "Log.h"
 #include "Map.h"
+#include "Protocol.h"
 #include "MapManager.h"
 #include "Message.h"
 #include "Monster.h"
@@ -492,6 +493,43 @@ void CObjectManager::ObjectStateAttackProc(LPOBJ lpObj, int MessageCode, int aIn
 	}
 }
 
+// AutoZen: runs in the existing object movement tick, before the idle-player gate.
+// Never sends synthetic input packets and never changes movement or combat state.
+static void AutoZenPickup(LPOBJ obj)
+{
+    if (obj->Type != OBJECT_USER || !gObjIsConnectedGP(obj->Index) ||
+        !obj->Live || obj->DieRegen || obj->Teleport || obj->Interface.use ||
+        obj->Transaction || !MAP_RANGE(obj->Map)) return;
+    const int tier = obj->AccountLevel;
+    if (tier < 0 || tier >= MAX_ACCOUNT_LEVEL || !gServerInfo.m_AutoZenPickupEnable[tier]) return;
+    if (obj->Money >= MAX_MONEY) return;
+    // Fixed storage, no allocation per tick. Unsigned elapsed handles wraparound.
+    static DWORD last[MAX_OBJECT] = {};
+    const DWORD now = GetTickCount();
+    if ((DWORD)(now - last[obj->Index]) < (DWORD)gServerInfo.m_AutoZenPickupInterval) return;
+    last[obj->Index] = now;
+    CMap& map = gMap[obj->Map];
+    const int radius = gServerInfo.m_AutoZenPickupRange[tier];
+    int picked = 0;
+    for (int i = 0; i < MAX_MAP_ITEM && picked < 4; ++i)
+    {
+        CMapItem& item = map.m_Item[i];
+        if (!item.IsItem() || !item.m_Live || item.m_Give || item.GetKind() != GET_ITEM(14, 15)) continue;
+        const int dx = (int)item.m_X - obj->X, dy = (int)item.m_Y - obj->Y;
+        if (dx < -radius || dx > radius || dy < -radius || dy > radius) continue;
+        if (!map.CheckItemGive(obj->Index, i, false)) continue;
+        if (!gQuestObjective.CanGetItem(obj, item.m_Index, item.m_Level) ||
+            !gQuestObjective.CheckQuestObjectiveItemCount(obj, item.m_Index, item.m_Level)) continue;
+        // Do not destroy a pile that would overflow the wallet.
+        const auto amount = item.m_BuyMoney;
+        if (!amount || amount > MAX_MONEY - obj->Money || !gObjCheckMaxMoney(obj->Index, amount)) continue;
+        map.ItemGive(obj->Index, i);
+        obj->Money += amount;
+        ++picked;
+    }
+    if (picked) GCMoneySend(obj->Index, obj->Money);
+}
+
 void CObjectManager::ObjectMoveProc()
 {
 	for (int n = 0; n < MAX_OBJECT; n++)
@@ -507,6 +545,8 @@ void CObjectManager::ObjectMoveProc()
 		{
 			continue;
 		}
+
+		AutoZenPickup(lpObj);
 
 		if (lpObj->PathCount == 0 || gEffectManager.CheckImmobilizeEffect(lpObj) != 0)
 		{

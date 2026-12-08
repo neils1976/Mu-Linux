@@ -1667,6 +1667,26 @@ void CCommandManager::CommandWare(LPOBJ lpObj, char* arg)
 
 void CCommandManager::CommandOnlines(LPOBJ lpObj, char* arg)
 {
+    // V11_PUBLIC_ROSTER: local game characters, eight per page, no account/IP data.
+    long requested = (arg && *arg) ? this->GetNumber(arg, 0) : 1;
+    int count = 0;
+    for (int n = OBJECT_START_USER; n < MAX_OBJECT; ++n)
+        if (gObjIsConnectedGP(n)) ++count;
+    int pages = (count + 7) / 8;
+    if (pages < 1) pages = 1;
+    int page = requested < 1 ? 1 : (requested > pages ? pages : (int)requested);
+    int seen = 0;
+    bool gm = gGameMaster.CheckGameMasterLevel(lpObj, 1);
+    for (int n = OBJECT_START_USER; n < MAX_OBJECT; ++n)
+    {
+        if (!gObjIsConnectedGP(n)) continue;
+        ++seen;
+        if (seen <= (page - 1) * 8 || seen > page * 8) continue;
+        if (gm) gNotice.GCNoticeSend(lpObj->Index, 1, "%s Lv.%d Map:%d", gObj[n].Name, gObj[n].Level, gObj[n].Map);
+        else gNotice.GCNoticeSend(lpObj->Index, 1, "%s", gObj[n].Name);
+    }
+    gNotice.GCNoticeSend(lpObj->Index, 1, "Online: %d | Page %d/%d", count, page, pages);
+
 	SDHP_COUNT_ONLINE_USER_SEND pMsg;
 
 	pMsg.header.set(0x07, sizeof(pMsg));

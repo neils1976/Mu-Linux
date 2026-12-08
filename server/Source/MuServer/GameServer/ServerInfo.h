@@ -152,6 +152,9 @@ public:
 	int m_ItemDropTime;
 	int m_ItemDropRate[MAX_ACCOUNT_LEVEL];
 	int m_MoneyDropTime;
+	int m_AutoZenPickupEnable[MAX_ACCOUNT_LEVEL];
+	int m_AutoZenPickupRange[MAX_ACCOUNT_LEVEL];
+	int m_AutoZenPickupInterval;
 	int m_MoneyAmountDropRate[MAX_ACCOUNT_LEVEL];
 	bool m_ArrowsInfiniteDurability;
 	int m_WeaponDurabilityRate;

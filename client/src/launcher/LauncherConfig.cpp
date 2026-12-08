@@ -106,7 +106,7 @@ Config CompiledConfig()
 	c.title = MU_LAUNCHER_TITLE;
 	c.baseRepo = MU_BASE_REPO;
 	c.baseTag = MU_BASE_TAG;
-	c.baseKey = MU_BASE_KEY;
+	c.baseKey.clear(); // DEV4 dedicated full-client distribution: overlay only.
 	c.overlayUrl = MU_OVERLAY_URL;
 	c.overlayChannel = MU_OVERLAY_CHANNEL;
 	c.overlayKey = MU_OVERLAY_KEY;
@@ -153,29 +153,10 @@ void ApplyLauncherToml(const std::string& path, Config& config, std::vector<std:
 		else if (key == "SpeedLimitKB" && ParseInt(value, 0, 10000000, n)) config.speedLimit = static_cast<std::uint64_t>(n) * 1024;
 		else if (key == "PlayingSpeedLimitKB" && ParseInt(value, 0, 10000000, n)) config.playingSpeedLimit = static_cast<std::uint64_t>(n) * 1024;
 		else if (key == "Scale" && ParseInt(value, 0, 300, n) && (n == 0 || n >= 100)) config.scale = static_cast<int>(n);
-		else if (key == "BaseSource")
+		else if (key == "BaseSource" || key == "BaseTag" || key == "BaseKey")
 		{
-			if (value.find("://") != std::string::npos)
-			{
-				config.baseUrl = value;
-				config.baseRepo.clear();
-			}
-			else
-			{
-				config.baseRepo = value;
-				config.baseUrl.clear();
-			}
-			config.overrides.push_back(Fmt("origen de la base: {0}", { value }));
-		}
-		else if (key == "BaseTag")
-		{
-			config.baseTag = value;
-			config.overrides.push_back(Fmt("tag de la base: {0}", { value }));
-		}
-		else if (key == "BaseKey")
-		{
-			config.baseKey = value;
-			config.overrides.push_back(Tr("clave de la base cambiada"));
+			// Legacy TOML overrides cannot activate the upstream base in DEV4.
+			continue;
 		}
 		else
 			warn(Fmt("clave o valor no válido en la línea {0} ({1})", { std::to_string(lineNo), key }));

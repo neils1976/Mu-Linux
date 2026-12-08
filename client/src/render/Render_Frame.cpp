@@ -206,6 +206,13 @@
 //   TestFrustrum2D  → Frustum_IsVisible(x, y, z)   — world→screen cull check
 
 #include "stdafx.h"
+#include "ui/CustomHelp.h"
+#include <SDL3/SDL_misc.h>
+#ifdef _WIN32
+#include "platform/SDL3/SDLPlatform.h"
+#include "platform/NativeBridge.h"
+#include <string>
+#endif
 #include "ui/ChatListBox.h"
 #include "render/Gfx.h"
 #include "render/WaterProfiles.h"
@@ -397,6 +404,7 @@ void Render_GameFrame(void)
     Render_HotbarItems3D();         // sub_4BFDE0 (3D hotbar items)
     Render_HudPass_4F6050();        // sub_4F6050
     Render_HudPass_4EB070();        // sub_4EB070
+    CustomHelp::Render();
 }
 
 // Render_CharInfoPanel (sub_4BC220) is implemented in
@@ -746,4 +754,191 @@ void Render_Scene3D(void)
     GL_End2D();                              // EndBitmap
     GL_EndOpenGL();                              // EndOpengl
     }
+}
+
+
+// DEV4-25: independent Korean help overlay.
+namespace CustomHelp {
+namespace {
+bool opened = false, swallow = false, captured = false;
+int page = 0;
+bool wantWeb = true;
+int webState = 0;
+#ifdef _WIN32
+using WebPlace = int (WINAPI*)(HWND,const wchar_t*,int,int,int,int,int);
+WebPlace webPlace = nullptr;
+bool webTried = false;
+std::wstring webCache;
+void LoadHelpWeb() {
+    if (webTried) return;
+    webTried = true;
+    wchar_t exe[32768]{};
+    DWORD n=GetModuleFileNameW(nullptr,exe,static_cast<DWORD>(sizeof(exe)/sizeof(exe[0])));
+    if (!n || n>=sizeof(exe)/sizeof(exe[0])) return;
+    std::wstring root(exe,n);
+    const auto pos=root.find_last_of(L"\\/");
+    if (pos==std::wstring::npos) return;
+    root.resize(pos+1);
+    webCache=root+L"User\\Cache\\WebView2";
+    // Full executable-relative path: never search current directory or PATH.
+    HMODULE dll=LoadLibraryExW((root+L"Launcher\\MuHelpWebView.dll").c_str(),nullptr,
+        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (dll) webPlace=reinterpret_cast<WebPlace>(GetProcAddress(dll,"MuHelpWebPlace"));
+}
+#endif
+constexpr int by=36, bw=22, bh=20;
+constexpr int py=65, pw=400, ph=240;
+int bx=600, px=234;
+void UpdateLayout() {
+    const int shift = gWindow.GetRightShift();
+    bx = 640 + shift - bw - 6;
+    // Keep the button outside right-hand panels; input and drawing share this layout.
+    if (CharacterOpened || InventoryOpened || PartyOpened) {
+        const bool paired = InventoryOpened && (CharacterOpened || PartyOpened);
+        bx = gWindow.PanelOrigin(paired ? Ui::InventoryPair : Ui::RightPanel) - bw - 6;
+    }
+    px = 234 + shift;
+}
+void PlaceWeb(bool show) {
+#ifdef _WIN32
+    if (!show && !webPlace) return;
+    auto* window=Platform::SDLWindow();
+    const HWND hwnd=Platform::NativeWindow();
+    if (show && (!window || !hwnd || (SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN))) {
+        show=false; webState=-1;
+    }
+    if (show) LoadHelpWeb();
+    if (!webPlace) { if (show) webState=-1; return; }
+    RECT r{};
+    if (!hwnd || !GetClientRect(hwnd,&r)) { webState=-1; return; }
+    const int width=r.right-r.left, height=r.bottom-r.top;
+    UpdateLayout();
+    const int realW = (int)gWindow.GetRealWidth(), realH = (int)gWindow.GetRealHeight();
+    if (width <= 0 || height <= 0 || realW <= 0 || realH <= 0) { webState=-1; return; }
+    const auto clientX = [&](int u) { return (int)((long long)gWindow.PixelFromUiX(u)*width/realW); };
+    const auto clientY = [&](int u) { return (int)((long long)u*gWindow.GetHeight()*height/(480LL*realH)); };
+    const int x=clientX(px+8), y=clientY(py+35);
+    const int w=clientX(px+pw-8)-x, h=clientY(py+ph-40)-y;
+    const int result=webPlace(hwnd,webCache.c_str(),x,y,w,h,show?1:0);
+    if (show) webState=result;
+#else
+    if (show) webState=-1;
+#endif
+}
+const char* const topics[] = {
+    "게임 시작 및 조작법", "직업 및 전직", "블러드캐슬", "데빌스퀘어",
+    "카오스 조합 및 강화", "VIP 및 자동 젠", "스톤 및 레나",
+    "명령어 및 길드", "기타 이벤트"
+};
+const char* const lines[][6] = {
+    {"마우스로 이동 및 공격 대상을 선택합니다.", "인벤토리와 캐릭터 정보에서 장비와 스탯을 확인합니다.", "M : 지역 이동 / H : 이벤트 시간표", "F1 : 기존 기본 도움말", "런처 업데이트 후 게임에 접속하세요.", nullptr},
+    {"흑기사, 흑마법사, 요정은 150레벨부터 전직 가능합니다.", "데비아스 세비나 NPC에게 말을 거세요.", "1단계 : 제왕의 서 / 100만 젠", "2단계 : 직업별 아이템 / 200만 젠", "마검사는 이 전직 퀘스트의 대상이 아닙니다.", nullptr},
+    {"투명망토를 준비하세요.", "데비아스 입장 NPC에게 말을 거세요.", "몬스터 처치 후 성문과 석상을 돌파합니다.", "대천사의 무기를 회수하는 이벤트입니다.", "현재 일정은 H 또는 웹 도움말에서 확인하세요.", nullptr},
+    {"악마의 초대장을 준비하세요.", "노리아 입장 NPC에게 말을 거세요.", "제한 시간 동안 사냥하여 점수와 보상을 얻습니다.", "현재 일정은 H 또는 웹 도움말에서 확인하세요.", nullptr, nullptr},
+    {"노리아 카오스 고블린에게 말을 거세요.", "조합 전 게임에 표시된 성공률과 비용을 확인하세요.", "실패 시 재료 또는 장비가 소멸할 수 있습니다.", "상세 레시피와 VIP별 확률은 웹 도움말을 참고하세요.", nullptr, nullptr},
+    {"VIP 등급별 혜택은 서버 설정에 따라 달라집니다.", "자동 젠은 소유권 및 보유량 제한을 따릅니다.", "현재 혜택 및 처리 주기는 웹 도움말에서 확인하세요.", nullptr, nullptr, nullptr},
+    {"스톤 : 노리아 황금 궁수 NPC", "레나 : 로렌시아 황금 궁수 NPC", "등록 수량은 계정 단위로 관리됩니다.", "교환 조건은 웹 도움말에서 확인하세요.", nullptr, nullptr},
+    {"/onlines : 현재 접속자 확인", "/reset : 리셋 조건 충족 시 사용", "길드마스터 NPC를 통해 길드를 생성합니다.", "상세 조건은 웹 도움말을 참고하세요.", nullptr, nullptr},
+    {"침공 및 보너스 이벤트가 있습니다.", "H : 이벤트 시간표 확인", "접속 오류 시 런처 업데이트 상태를 확인하세요.", "다운로드 문제는 홈페이지 로그인 상태를 확인하세요.", nullptr, nullptr}
+};
+bool Hit(int x,int y,int w,int h) {
+    return (int)MouseX>=x && (int)MouseX<x+w && (int)MouseY>=y && (int)MouseY<y+h;
+}
+void Rect(int x,int y,int w,int h,float r,float g,float b) {
+    EnableAlphaTest(true);
+    Gfx::Color4f(r,g,b,1.0f);
+    GL_DrawRect((float)x,(float)y,(float)w,(float)h);
+    Gfx::Color4f(1,1,1,1);
+    GL_ResetState();
+}
+void Text(int x,int y,int w,const char* text,bool center=false) {
+    EnableAlphaTest(true);
+    m_dwBackColor=0;
+    m_dwTextColor=0xFFFFFFFFu;
+    RenderText(x,y,const_cast<char*>(text),w*(int)gWindow.GetWidth()/640,center?1:0,nullptr);
+}
+void Button(int x,int y,int w,int h,const char* text,bool active=false) {
+    const bool hot=Hit(x,y,w,h)||active;
+    Rect(x,y,w,h,hot?0.35f:0.16f,hot?0.25f:0.14f,hot?0.12f:0.12f);
+    Text(x+2,y+5,w-4,text,true);
+}
+}
+void HideWeb() { opened=false; swallow=false; captured=false; PlaceWeb(false); }
+bool CapturesMouse() { return SceneFlag==5 && captured; }
+bool UpdateMouse() {
+    UpdateLayout();
+    captured=false;
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return false; }
+    if (swallow) {
+        captured=true;
+        MouseLButtonPush=0;
+        MouseLButtonPop=0;
+        if (!MouseLButton) swallow=false;
+        return true;
+    }
+    const bool button=Hit(bx,by,bw,bh);
+    if (!opened && !button) return false;
+    captured=true;
+    if (MouseLButtonPush) {
+        if (button) { opened=!opened; if (opened) wantWeb=true; }
+        else if (opened) {
+            if (Hit(px+pw-28,py+5,23,23)) opened=false;
+            else if (webState!=2 && Hit(px+10,py+40,44,24)) page=(page+8)%9;
+            else if (webState!=2 && Hit(px+pw-54,py+40,44,24)) page=(page+1)%9;
+            else if (Hit(px+10,py+ph-33,pw-20,25)) {
+                wantWeb=!wantWeb; webState=0;
+            }
+            else if (!Hit(px,py,pw,ph)) opened=false;
+        }
+        if (!opened || !wantWeb) PlaceWeb(false);
+        MouseLButtonPush=0;
+        MouseLButtonPop=0;
+        swallow=true;
+    }
+    return true;
+}
+void Render() {
+    UpdateLayout();
+    if (SceneFlag!=5 || CameraTopViewEnabled || gUserSettings.GetAntilag(ANTILAG_INTERFACE) || ErrorMessage!=MESSAGE_NONE) { HideWeb(); return; }
+    PlaceWeb(opened && wantWeb);
+    if (!opened || !wantWeb) webState=0;
+    const auto oldText=m_dwTextColor, oldBack=m_dwBackColor;
+    const auto oldFont=gFont.CurrentFont(gFont.GetTextDC());
+    gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_NORMAL));
+    // Compact M monogram, drawn from pixels; no font or external texture needed.
+    const bool hot=Hit(bx,by,bw,bh)||opened;
+    Rect(bx,by,bw,bh,hot?0.70f:0.38f,hot?0.49f:0.28f,0.12f);
+    Rect(bx+1,by+1,bw-2,bh-2,0.10f,0.08f,0.06f);
+    static const char* const mark[]={
+        "10001", "11011", "10101", "10001", "10001", "10001", "10001"};
+    for (int y=0;y<7;++y) for (int x=0;x<5;++x)
+        if (mark[y][x]=='1') Rect(bx+6+x*2,by+3+y*2,2,2,1.0f,hot?0.88f:0.68f,0.25f);
+    if (Hit(bx,by,bw,bh) && !opened) {
+        Rect(bx+bw-134,by+bh+3,134,21,0.09f,0.08f,0.06f);
+        Text(bx+bw-132,by+bh+7,130,"게임 도움말",true);
+    }
+    if (opened) {
+        Rect(px-1,py-1,pw+2,ph+2,0.65f,0.48f,0.26f);
+        Rect(px,py,pw,ph,0.07f,0.08f,0.10f);
+        gFont.SelectFont(gFont.GetTextDC(),gFont.GetFont(FONT_HELP));
+        Text(px+10,py+9,pw-50,"MU-Linux 게임 도움말");
+        Button(px+pw-28,py+5,23,23,"X");
+        if (webState!=2 || !wantWeb) {
+        Button(px+10,py+40,44,24,"<");
+        Button(px+pw-54,py+40,44,24,">");
+        char heading[128];
+        std::snprintf(heading,sizeof(heading),"%d/9  %s",page+1,topics[page]);
+        Text(px+58,py+44,pw-116,heading,true);
+        for (int i=0;i<6 && lines[page][i];++i)
+            Text(px+12,py+73+i*21,pw-24,lines[page][i]);
+        }
+        const char* webLabel = !wantWeb ? "웹 도움말 보기" : webState==2 ? "기본 도움말 보기" : webState==1 ? "웹 연결 중 / 기본 도움말" : "웹 연결 불가 / 기본 도움말";
+        Button(px+10,py+ph-33,pw-20,25,webLabel);
+    }
+    gFont.SelectFont(gFont.GetTextDC(),oldFont);
+    m_dwTextColor=oldText;
+    m_dwBackColor=oldBack;
+    Gfx::Color4f(1,1,1,1);
+    GL_ResetState();
+}
 }

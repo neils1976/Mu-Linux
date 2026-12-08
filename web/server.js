@@ -136,7 +136,7 @@ app.use(helmet({
 app.set('trust proxy', trustProxyEnabled ? 1 : false);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false }));
-app.use(express.static(path.join(__dirname, 'public')));
+
 
 // Parches del operador para el launcher (lib/updates.js), con su propio límite.
 // Los publica mu-server en el volumen mu_patches, montado acá de sólo lectura.
@@ -191,6 +191,21 @@ app.use(session({
     maxAge: 1000 * 60 * 60 * 6
   }
 }));
+
+// Download login patch: guard direct local file URLs before any static serving.
+app.use((req, res, next) => {
+  let normalized;
+  try {
+    normalized = path.posix.normalize('/' + decodeURIComponent(req.path));
+  } catch (_) { return res.sendStatus(400); }
+  if (normalized === '/downloads' || normalized.startsWith('/downloads/')) {
+    res.set('Cache-Control', 'private, no-store');
+    res.vary('Cookie');
+    if (!req.session.user) return res.redirect('/login?download=1');
+  }
+  return next();
+});
+app.use(express.static(path.join(__dirname, 'public')));
 
 // A private address stored by the game server cannot be mapped to a country.
 // When GeoIP is enabled, remember the public address seen on the website.
@@ -1052,6 +1067,7 @@ app.use(async (req, res, next) => {
   } catch (err) { next(err); }
 });
 registerCatalogs(app);
+require('./lib/dev3d').register(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, editorEnabled, editorRequest });
 registerSettings(app, { pool, requireAdmin, requirePassword: requireAdminPasswordChange, editorEnabled, editorRequest });
 
 const STAFF_CACHE_MS = 15000;
@@ -1280,6 +1296,7 @@ async function checkAccountPassword(db, accountId, password) {
 }
 
 app.get('/login', (req, res) => {
+  if (req.query.download === '1') req.session.downloadAfterLogin = true;
   res.render('login', { error: null, page: 'login', pageTitle: `${res.locals.appName} - ${res.locals.t('Ingresar')}` });
 });
 
@@ -1301,8 +1318,10 @@ app.post('/login', authLimiter, async (req, res) => {
     // A missing source must not block the login.
   }
 
-  req.session.user = { id: account };
-  return res.redirect(res.locals.next ? '/jugar/' : '/account');
+  req.session.user = { id: accountId };
+  const destination = res.locals.next ? '/jugar/' : req.session.downloadAfterLogin ? '/download' : '/account';
+  delete req.session.downloadAfterLogin;
+  return req.session.save(err => err ? res.status(500).send('Session save failed') : res.redirect(destination));
 });
 
 // Jugar en el navegador.  Con sesión va directo al juego; sin sesión pregunta
@@ -1612,9 +1631,29 @@ app.get('/rankings', async (req, res) => {
   });
 });
 
+const loadGuideSettings = require('./lib/guide-live').createLoader({enabled:editorEnabled,url:EDITOR_API_URL});
+app.get('/help', async (req,res) => {res.set('Cache-Control','no-store'); res.render('help',{page:'help',pageTitle:'게임 도움말',guide:await loadGuideSettings()});});
+
 app.get('/download', (req, res) => {
-  const downloads = loadDownloadsConfig();
-  res.render('download', { page: 'download', pageTitle: 'MuLinux - Descargas', downloads });
+  const config = loadDownloadsConfig();
+  res.set('Cache-Control', 'private, no-store');
+  res.vary('Cookie');
+  // Never send the configured URLs in the download page HTML.
+  const downloads = { ...config,
+    clientUrl: config.clientUrl ? '/download/client' : '',
+    patchUrl: config.patchUrl ? '/download/patch' : ''
+  };
+  res.render('download', { page: 'download', pageTitle: 'MuLinux - ' + res.locals.t('Descargas'), downloads });
+});
+
+app.get('/download/:kind', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.vary('Cookie');
+  if (!req.session.user) return res.redirect('/login?download=1');
+  const config = loadDownloadsConfig();
+  const url = req.params.kind === 'client' ? config.clientUrl : req.params.kind === 'patch' ? config.patchUrl : '';
+  if (!url) return res.sendStatus(404);
+  return res.redirect(url);
 });
 
 app.get('/news', async (req, res) => {
@@ -1874,6 +1913,64 @@ app.post('/admin/mu-guard/warnings/:id/void', requireAdmin, requireAdminPassword
   const voided = req.body.voided === '0' ? 0 : 1;
   await pool.query('UPDATE MuGuardWarning SET voided = ? WHERE id = ?', [voided, id]);
   return res.redirect(`${back}ok=${encodeURIComponent(voided ? 'Aviso anulado: ya no cuenta.' : 'Aviso restaurado.')}`);
+});
+
+const muB2Gate = {busy:false};
+// Fixed-target server control. Inserted into existing server.js by installer.
+const muControlNet = require('node:net');
+const muControlCrypto = require('node:crypto');
+function muControlCall(action) {
+  return new Promise((resolve,reject)=>{
+    const s=muControlNet.createConnection('/run/mu-server-control/control.sock');
+    let raw='';
+    s.setTimeout(130000);
+    s.on('connect',()=>s.write(action+'\n'));
+    s.on('data',chunk=>{
+      raw+=chunk.toString('utf8');
+      if(raw.length>8192){s.destroy();reject(new Error('Invalid controller response'));return;}
+      if(raw.includes('\n')){s.destroy();try{const data=JSON.parse(raw.split('\n')[0]);if(!data.ok)throw new Error(data.error||'Control failed');resolve(data);}catch(e){reject(e);}}
+    });
+    s.on('timeout',()=>{s.destroy();reject(new Error('Controller timeout'));});
+    s.on('error',reject);
+    s.on('end',()=>reject(new Error('Controller disconnected')));
+  });
+}
+app.get('/admin/server-control/status', requireAdmin, requireAdminPasswordChange, async (req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!req.session.muControlCsrf) req.session.muControlCsrf=muControlCrypto.randomBytes(32).toString('hex');
+  try {
+    const state=await muControlCall('status');
+    let online=null;
+    if(!state.running) online=0;
+    else {try{const [rows]=await pool.query('SELECT COUNT(*) AS total FROM MEMB_STAT WHERE ConnectStat = 1');online=Number(rows[0].total);}catch(_){}}
+    res.json({...state,online,csrf:req.session.muControlCsrf});
+  }catch(e){res.status(503).json({error:e.message});}
+});
+app.post('/admin/server-control/action', requireAdmin, requireAdminPasswordChange, async (req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!req.session.muControlCsrf || req.get('X-Mu-Control-CSRF')!==req.session.muControlCsrf || !req.is('application/json')) return res.status(403).json({error:'Forbidden'});
+  const action=req.body?.action;
+  if(!['start','stop','restart'].includes(action)) return res.status(400).json({error:'Invalid action'});
+  if(muB2Gate.busy)return res.status(409).json({error:'Another admin operation is in progress'});
+  muB2Gate.busy=true;
+  try{res.json(await muControlCall(action));}catch(e){res.status(503).json({error:e.message});}finally{muB2Gate.busy=false;}
+});
+
+
+app.post('/admin/server-control/disconnect', requireAdmin, requireAdminPasswordChange, async (req,res)=>{
+  res.set('Cache-Control','no-store');
+  if(!req.session.muControlCsrf || req.get('X-Mu-Control-CSRF')!==req.session.muControlCsrf || !req.is('application/json')) return res.status(403).json({error:'Forbidden'});
+  const id=req.body?.account;
+  if(typeof id!=='string'||!/^[A-Za-z0-9_]{1,10}$/.test(id)) return res.status(400).json({error:'계정명 오류'});
+  if(muB2Gate.busy)return res.status(409).json({error:'다른 관리 작업 진행 중'});
+  muB2Gate.busy=true;
+  try {
+    const [rows]=await pool.query('SELECT S.ConnectStat, A.GameIDC, C.Name FROM MEMB_STAT S JOIN AccountCharacter A ON A.Id=S.memb___id JOIN `Character` C ON C.AccountID=A.Id AND C.Name=A.GameIDC WHERE S.memb___id=?',[id]);
+    const r=rows[0];
+    if(!r || Number(r.ConnectStat)!==1 || (typeof r.Name !== 'string' || !/^[A-Za-z0-9_가-힣]+$/u.test(r.Name) || Buffer.byteLength(r.Name, 'utf8') > 10))return res.status(409).json({error:'접속 중인 캐릭터를 확인할 수 없습니다.'});
+    await muControlCall('kick '+id+' '+r.Name);
+    res.json({ok:true,character:r.Name,message:'종료 요청 등록 완료. 실제 접속 종료 및 저장은 별도 확인이 필요합니다.'});
+  }catch(e){res.status(503).json({error:e.message});}finally{muB2Gate.busy=false;}
 });
 
 app.get('/admin/server-editor', requireAdmin, requireAdminPasswordChange, (req, res) => {

@@ -161,6 +161,10 @@ struct SDHP_GUILD_MEMBER_GET_INFO_SEND
 {
 	PSBMSG_HEAD header; // C1:07:05
 	char Name[CHARACTER_NAME_BUFFER];
+
+    char AdminGuildAccount[11];
+    int AdminGuildMaxUsers[4];
+    BYTE AdminGuildAllowed;
 };
 
 struct SDHP_GUILD_SCORE_UPDATE_SEND

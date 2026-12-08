@@ -171,6 +171,16 @@ void UpdateFlow::Run()
 	const std::string indexPath = JoinPath(cache, "install.json");
 	const std::string seqPath = JoinPath(cache, "sequences.json");
 	const bool gameThere = FileExists(JoinPath(m_Root, m_Config.gameExe));
+#ifdef _WIN32
+	if (m_Config.selfPath != "Launcher/launcher.exe")
+	{
+		Set(Phase::Failed, Tr("DEV4 launcher path invalid"));
+		std::lock_guard<std::mutex> lock(m_Mutex);
+		m_Status.canPlay = false;
+		m_Finished = true;
+		return;
+	}
+#endif
 
 	InstallIndex index;
 	std::string err;
@@ -225,17 +235,7 @@ void UpdateFlow::Run()
 			const Announce& n = a.data;
 			overlayUrls = n.patchUrls;
 			if (!n.patchChannel.empty()) m_Config.overlayChannel = n.patchChannel;
-			if (m_Config.overrides.empty())
-			{
-				if (!n.baseSource.empty())
-				{
-					const bool isUrl = n.baseSource.find("://") != std::string::npos;
-					m_Config.baseUrl = isUrl ? n.baseSource : std::string();
-					m_Config.baseRepo = isUrl ? std::string() : n.baseSource;
-				}
-				if (!n.baseTag.empty()) m_Config.baseTag = n.baseTag;
-				if (!n.baseKey.empty()) m_Config.baseKey = n.baseKey;
-			}
+			// DEV4 distributes the full client; only the signed server overlay is used.
 			std::lock_guard<std::mutex> lock(m_Mutex);
 			m_Status.news = n.news;
 			if (!n.web.empty()) m_Status.webUrl = n.web;

@@ -546,6 +546,9 @@ struct OBJECTSTRUCT
 	BYTE ReqWarehouseOpen;
 	bool IsChaosMixCompleted;
 	int ArcherCoinCount[GOLDEN_ARCHER_MAX_COINS];
+	unsigned long long ArcherCoinSession;
+	unsigned long long ArcherCoinRequest;
+	bool ArcherCoinReady;
 	char ArcherLuckyNumber[13];
 	std::vector<std::string> RegisteredLuckyNumbers;
 	DWORD CharSaveTime;

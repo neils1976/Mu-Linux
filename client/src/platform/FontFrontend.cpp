@@ -70,15 +70,17 @@ void CFont::Create(DWORD windowWidth)
                                            cfg.bold ? FW_BOLD : FW_NORMAL,
                                            cfg.italic, cfg.underline, cfg.strikeOut,
                                            cfg.charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                           cfg.quality, pitch, cfg.faceName);
+                                           cfg.quality, pitch, "NanumGothic");
         m_Fonts[FONT_BOLD]   = CreateFontA(m_Height, cfg.width, 0, 0, FW_BOLD,
                                            cfg.italic, cfg.underline, cfg.strikeOut,
                                            cfg.charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                           cfg.quality, pitch, cfg.faceName);
+                                           cfg.quality, pitch, "NanumGothic");
         m_Fonts[FONT_BIG]    = CreateFontA(m_Height * 2, cfg.width, 0, 0, FW_BOLD,
                                            cfg.italic, cfg.underline, cfg.strikeOut,
                                            cfg.charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
-                                           cfg.quality, pitch, cfg.faceName);
+                                           cfg.quality, pitch, "NanumGothic");
+        m_Fonts[FONT_HELP] = CreateFontA((std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "NanumGothic");
+        m_Fonts[FONT_LOGIN] = CreateFontA((std::min)(25, (std::max)(16, m_Height + 2)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "NanumGothic");
         CreatePortableFonts(windowWidth);
         return;
     }
@@ -98,10 +100,12 @@ void CFont::Create(DWORD windowWidth)
     // g_dwCharSet según el idioma; para datos en 1252 corresponde DEFAULT_CHARSET.
     const DWORD charSet = DEFAULT_CHARSET;
 
-    m_Fonts[FONT_NORMAL] = CreateFontA(fontSize, 0, 0, 0, 400, 0, 0, 0, charSet, 0, 0, 0, 0, "Arial");
-    m_Fonts[FONT_BOLD]   = CreateFontA(fontSize, 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "Arial");
+    m_Fonts[FONT_NORMAL] = CreateFontA(fontSize, 0, 0, 0, 400, 0, 0, 0, charSet, 0, 0, 0, 0, "NanumGothic");
+    m_Fonts[FONT_BOLD]   = CreateFontA(fontSize, 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "NanumGothic");
     // IDA WinMain 0x41F151: el doble de la base (m_Height - 1), bold.
-    m_Fonts[FONT_BIG]    = CreateFontA(2 * (fontSize - 1), 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "Arial");
+    m_Fonts[FONT_BIG]    = CreateFontA(2 * (fontSize - 1), 0, 0, 0, 700, 0, 0, 0, charSet, 0, 0, 0, 0, "NanumGothic");
+        m_Fonts[FONT_HELP] = CreateFontA((std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "NanumGothic");
+        m_Fonts[FONT_LOGIN] = CreateFontA((std::min)(25, (std::max)(16, m_Height + 2)), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, "NanumGothic");
     CreatePortableFonts(windowWidth);
 #endif
 }
@@ -184,17 +188,13 @@ int CFont::GetFaceCount()
 {
     if (m_Faces.empty()) {
 #ifdef MU_SDL_FONTS
-        m_Faces.emplace_back("Liberation Sans");
-#endif
-#ifdef _WIN32
+        m_Faces = Platform::SDLFont::InstalledFamilies();
+#elif defined(_WIN32)
         LOGFONTA lf = {};
         lf.lfCharSet = DEFAULT_CHARSET;
         HDC dc = GetDC(NULL);
         EnumFontFamiliesExA(dc, &lf, CollectFace, (LPARAM)&m_Faces, 0);
         ReleaseDC(NULL, dc);
-#else
-        auto installed = Platform::SDLFont::InstalledFamilies();
-        m_Faces.insert(m_Faces.end(), installed.begin(), installed.end());
 #endif
         std::sort(m_Faces.begin(), m_Faces.end(), [](const std::string& a, const std::string& b) {
             return _stricmp(a.c_str(), b.c_str()) < 0;
@@ -226,16 +226,20 @@ void CFont::CreatePortableFonts(DWORD windowWidth)
     const auto& cfg = gUserSettings.GetFont();
     // DESVIACION (Fase 4): FontQuality con suavizado (cualquiera menos
     // NONANTIALIASED, que es el default del DLL) rasteriza en grises.
-    Platform::SDLFont::SetAntialias(cfg.present && cfg.quality != NONANTIALIASED_QUALITY);
+    Platform::SDLFont::SetAntialias(!cfg.present || cfg.quality != NONANTIALIASED_QUALITY);
     TextEngine::SetColorEmoji(gUserSettings.GetColorEmoji());
     for (int i = 0; i < MAX_FONT_TYPES; ++i) {
-        const int height = i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const bool dedicated = i == FONT_HELP || i == FONT_LOGIN;
+        const int height = i == FONT_HELP ? (std::min)(30, (std::max)(14, (m_Height * 5 + 3) / 4)) :
+            i == FONT_LOGIN ? (std::min)(25, (std::max)(16, m_Height + 2)) :
+            i == FONT_BIG ? (cfg.present ? m_Height * 2 : (m_Height - 1) * 2) : m_Height;
+        const bool bold = !dedicated && (i != FONT_NORMAL || (cfg.present && cfg.bold));
         std::string error;
-        if (!portableFonts[i].LoadFamily(cfg.present ? cfg.faceName : "Arial",
-            i != FONT_NORMAL || (cfg.present && cfg.bold), cfg.present && cfg.italic, height,
-            cfg.present ? cfg.width : 0, cfg.present && cfg.underline, cfg.present && cfg.strikeOut, error))
+        if (!portableFonts[i].LoadFamily(cfg.present ? cfg.faceName : "NanumGothic-Regular.ttf",
+            bold, !dedicated && cfg.present && cfg.italic, height,
+            !dedicated && cfg.present ? cfg.width : 0, !dedicated && cfg.present && cfg.underline, !dedicated && cfg.present && cfg.strikeOut, error))
             throw std::runtime_error(error);
-        portableStacks[i].Reset(&portableFonts[i], height, i != FONT_NORMAL || (cfg.present && cfg.bold));
+        portableStacks[i].Reset(&portableFonts[i], height, bold);
     }
     // Las entradas del atlas apuntan a las caras anteriores.
     TextAtlas::Release();

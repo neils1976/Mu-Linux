@@ -136,6 +136,8 @@ struct SDHP_GOLDEN_ARCHER_GET_VALUES_RECV
 	int count[GOLDEN_ARCHER_MAX_COINS];
 	char LuckyNumber[13];
 	int registered;
+	unsigned long long CoinSession;
+	unsigned long long CoinRequest;
 };
 
 struct LUCKY_NUMBERS_REGISTERED
@@ -161,6 +163,8 @@ struct SDHP_GOLDEN_ARCHER_GET_VALUES_SEND
 	PSBMSG_HEAD header; // C1:04:00
 	WORD index;
 	char account[11];
+	unsigned long long CoinSession;
+	unsigned long long CoinRequest;
 };
 
 struct SDHP_GOLDEN_ARCHER_SAVE_COIN_SEND
@@ -169,6 +173,7 @@ struct SDHP_GOLDEN_ARCHER_SAVE_COIN_SEND
 	WORD index;
 	char account[11];
 	int count[GOLDEN_ARCHER_MAX_COINS];
+	unsigned long long CoinSession;
 };
 
 struct SDHP_GOLDEN_ARCHER_SAVE_LUCKY_NUMBER_SEND

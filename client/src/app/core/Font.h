@@ -20,6 +20,8 @@ enum eFontTypes {
     FONT_NORMAL = 0,   // texto común
     FONT_BOLD,         // títulos y texto destacado
     FONT_BIG,          // el doble de alto, bold (nombre del modal de trade, timers)
+    FONT_HELP,
+    FONT_LOGIN,
     MAX_FONT_TYPES
 };
 

@@ -1,7 +1,45 @@
 (function () {
   const root = document.getElementById('chaos-recipes-editor');
   if (!root) return;
-  const T = (s, p) => window.MuText.t(s, p);
+  const KO = {
+  "Recetas del Chaos": "커스텀 카오스 조합 레시피",
+  "Editor servidor": "서버 에디터",
+  "Abrir CFG chaos mix": "기본 카오스 조합 설정",
+  "Salir": "로그아웃",
+  "El editor del servidor esta deshabilitado. Para activarlo, inicia el stack con": "서버 에디터가 비활성화되어 있습니다. 활성화하려면 다음 설정이 필요합니다.",
+  "y el compose del editor.": "및 에디터 Compose 설정",
+  "Recetas nuevas para la máquina del Chaos, guardadas en Data/ChaosMix/Recipes.toml. Las nueve del 0.97k siguen en el server y ganan si el chaos box coincide con una de ellas. Si la mezcla falla se pierden los ingredientes.": "커스텀 조합 레시피입니다. 기본 조합과 재료가 일치하면 기본 조합이 우선 적용됩니다. 조합 실패 시 재료가 소멸합니다.",
+  "Inglés": "영어",
+  "Español": "스페인어",
+  "Portugués": "포르투갈어",
+  "No está en Item.txt": "등록되지 않은 아이템",
+  "(usa el inglés)": "(미입력 시 영어 사용)",
+  "Número": "조합 번호",
+  "Éxito (%)": "성공 확률 (%)",
+  "Costo (zen)": "조합 비용 (젠)",
+  "Nombre en el panel del Chaos": "조합 이름",
+  "Ayuda debajo del panel": "조합 도움말",
+  "Un idioma sin ninguna línea muestra la ayuda en inglés.": "해당 언어의 도움말이 없으면 영어로 표시됩니다.",
+  "Ingredientes": "조합 재료",
+  "El chaos box tiene que tener exactamente estos items, ni más ni menos. El nivel es el +N del item.": "지정된 재료와 수량이 정확히 일치해야 합니다. 레벨은 아이템의 강화 단계입니다.",
+  "Item": "아이템",
+  "Cantidad": "수량",
+  "Nivel (+N)": "강화 레벨 (+N)",
+  "Agregar ingrediente": "재료 추가",
+  "Resultado": "조합 결과물",
+  "Eliminar receta": "레시피 삭제",
+  "Cerrar": "닫기",
+  "Editar": "수정",
+  "Todavía no hay recetas agregadas.": "등록된 조합 레시피가 없습니다.",
+  "Nueva receta": "새 레시피",
+  "Guardar": "저장",
+  "No se pudo guardar": "저장 실패",
+  "Guardado y recargado en el servidor.": "저장 및 게임 서버 설정 반영 완료",
+  "Guardado, pero no se pudo recargar en el server.": "저장했으나 게임 서버 설정 반영에 실패했습니다.",
+  "¿Eliminar esta receta?": "이 레시피를 삭제하시겠습니까?",
+  "No se pudo cargar": "조합 레시피 불러오기 실패"
+};
+  const T = (s, p) => Object.prototype.hasOwnProperty.call(KO, s) ? KO[s] : window.MuText.t(s, p);
   const LANGS = ['Eng', 'Spn', 'Por'];
   const LANG_NAMES = { Eng: 'Inglés', Spn: 'Español', Por: 'Portugués' };
 
@@ -182,7 +220,7 @@
     return `
       <div class="card-sub">
         <div class="row-between">
-          <h3>#${r.id} ${esc(r.name.Eng)} <small class="muted">— ${r.rate}% · ${Number(r.money).toLocaleString()} zen → ${esc(resultLabel(r))}</small></h3>
+          <h3>#${r.id} ${esc(r.name.Eng)} <small class="muted">— ${r.rate}% · ${Number(r.money).toLocaleString()} 젠 → ${esc(resultLabel(r))}</small></h3>
           <button type="button" data-action="toggle" data-r="${n}">${esc(T(open ? 'Cerrar' : 'Editar'))}</button>
         </div>
         ${body}

@@ -34,10 +34,10 @@
     <label><%= t("Nivel") %></label>
     <input type="number" name="level" value="<%= character.cLevel %>" min="1" />
 
-    <label>Resets</label>
+    <label>리셋 횟수</label>
     <input type="number" name="reset" value="<%= character.ResetCount %>" min="0" />
 
-    <label>Grand Resets</label>
+    <label>그랜드 리셋 횟수</label>
     <input type="number" name="grand_reset" value="<%= character.GrandResetCount %>" min="0" />
 
     <label><%= t("Clase") %></label>
@@ -69,7 +69,7 @@
     <label><%= t("Energia") %></label>
     <input type="number" name="energy" value="<%= character.Energy %>" min="0" />
 
-    <label>Zen</label>
+    <label>젠</label>
     <input type="number" name="money" value="<%= character.Money %>" min="0" />
 
     <label><%= t("Mapa") %></label>
@@ -95,4 +95,7 @@
   </form>
 </section>
 
+<section class="card" id="dev3d-guild" data-id="<%= accountId %>" data-name="<%= character.Name %>"></section>
+<script src="/js/guild-mark.js?v=b2" defer></script>
+<script src="/js/dev3d.js?v=b2" defer></script>
 <%- include('partials/footer') %>

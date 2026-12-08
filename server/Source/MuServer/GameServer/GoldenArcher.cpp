@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "GoldenArcher.h"
+#include <atomic>
 #include "GoldenArcherBingo.h"
 #include "GameMain.h"
 #include "ItemBagManager.h"
@@ -12,6 +13,9 @@
 #include "Util.h"
 
 CGoldenArcher gGoldenArcher;
+
+static std::atomic<unsigned long long>
+    gCoinRequestSequence{0};
 
 CGoldenArcher::CGoldenArcher()
 {
@@ -67,7 +71,16 @@ void CGoldenArcher::ReadArcherInfo(const char* section, const char* path)
 
 void CGoldenArcher::GDGoldenArcherGetValuesSend(int aIndex)
 {
-	SDHP_GOLDEN_ARCHER_GET_VALUES_SEND pMsg;
+    gObj[aIndex].ArcherCoinSession = 0;
+    gObj[aIndex].ArcherCoinReady = false;
+	SDHP_GOLDEN_ARCHER_GET_VALUES_SEND pMsg = {};
+    pMsg.CoinSession = 0;
+
+    gObj[aIndex].ArcherCoinRequest =
+        ++gCoinRequestSequence;
+
+    pMsg.CoinRequest =
+        gObj[aIndex].ArcherCoinRequest;
 
 	pMsg.header.set(0x04, 0x00, sizeof(pMsg));
 
@@ -87,7 +100,22 @@ void CGoldenArcher::DGGoldenArcherGetValuesRecv(SDHP_GOLDEN_ARCHER_GET_VALUES_RE
 
 	LPOBJ lpObj = &gObj[lpMsg->index];
 
-	lpObj->ArcherCoinCount[GOLDEN_ARCHER_COIN_RENA] = lpMsg->count[GOLDEN_ARCHER_COIN_RENA];
+	if (lpMsg->CoinRequest !=
+        lpObj->ArcherCoinRequest)
+    {
+        return;
+    }
+
+    if (lpMsg->CoinSession == 0)
+    {
+        lpObj->ArcherCoinReady = false;
+        return;
+    }
+
+    lpObj->ArcherCoinSession = lpMsg->CoinSession;
+    lpObj->ArcherCoinReady = true;
+
+    lpObj->ArcherCoinCount[GOLDEN_ARCHER_COIN_RENA] = lpMsg->count[GOLDEN_ARCHER_COIN_RENA];
 
 	lpObj->ArcherCoinCount[GOLDEN_ARCHER_COIN_STONE] = lpMsg->count[GOLDEN_ARCHER_COIN_STONE];
 
@@ -135,6 +163,11 @@ void CGoldenArcher::GCGoldenArcherInfoSend(int aIndex)
 
 void CGoldenArcher::NpcGoldenArcher(int iNpcIndex, int iObjIndex)
 {
+    if (!gObj[iObjIndex].ArcherCoinReady)
+    {
+        return;
+    }
+
 	LPOBJ lpNpc = &gObj[iNpcIndex];
 
 	LPOBJ lpObj = &gObj[iObjIndex];
@@ -234,6 +267,13 @@ void CGoldenArcher::NpcGoldenArcherListSend(int aIndex)
 
 void CGoldenArcher::CGGoldenArcherRegisterRecv(PMSG_GOLDEN_ARCHER_REGISTER_RECV* lpMsg, int aIndex)
 {
+    if (gObjIsConnectedGP(aIndex) == 0 ||
+        !gObj[aIndex].ArcherCoinReady ||
+        gObj[aIndex].ArcherCoinSession == 0)
+    {
+        return;
+    }
+
 	if (gObjIsConnectedGP(aIndex) == 0)
 	{
 		return;
@@ -266,6 +306,12 @@ void CGoldenArcher::CGGoldenArcherRegisterRecv(PMSG_GOLDEN_ARCHER_REGISTER_RECV*
 		return;
 	}
 
+	if (lpObj->ArcherCoinCount[lpMsg->Type] >= 32767)
+	{
+		this->GCGoldenArcherRegisterSend(lpObj->Index, -1);
+		return;
+	}
+
 	gItemManager.DecreaseItemDur(lpObj, Slot, 1);
 
 	lpObj->ArcherCoinCount[lpMsg->Type]++;
@@ -288,7 +334,13 @@ void CGoldenArcher::GCGoldenArcherRegisterSend(int aIndex, int Count)
 
 void CGoldenArcher::GDGoldenArcherSaveCoinSend(int aIndex)
 {
-	SDHP_GOLDEN_ARCHER_SAVE_COIN_SEND pMsg;
+    if (!gObj[aIndex].ArcherCoinReady ||
+        gObj[aIndex].ArcherCoinSession == 0)
+    {
+        return;
+    }
+	SDHP_GOLDEN_ARCHER_SAVE_COIN_SEND pMsg = {};
+    pMsg.CoinSession = gObj[aIndex].ArcherCoinSession;
 
 	pMsg.header.set(0x04, 0x01, sizeof(pMsg));
 
@@ -305,6 +357,13 @@ void CGoldenArcher::GDGoldenArcherSaveCoinSend(int aIndex)
 
 void CGoldenArcher::CGGoldenArcherExchangeRecv(PMSG_GOLDEN_ARCHER_EXCHANGE_RECV* lpMsg, int aIndex)
 {
+    if (gObjIsConnectedGP(aIndex) == 0 ||
+        !gObj[aIndex].ArcherCoinReady ||
+        gObj[aIndex].ArcherCoinSession == 0)
+    {
+        return;
+    }
+
 	if (gObjIsConnectedGP(aIndex) == 0)
 	{
 		return;
@@ -335,7 +394,7 @@ void CGoldenArcher::CGGoldenArcherExchangeRecv(PMSG_GOLDEN_ARCHER_EXCHANGE_RECV*
 
 void CGoldenArcher::GoldenArcherExchangeRena(int aIndex, int Type, int Count)
 {
-	if (Count < GOLDEN_ARCHER_EXCHANGE_RENA1 && Count >= GOLDEN_ARCHER_MAX_EXCHANGE_RENAS)
+	if (Count < GOLDEN_ARCHER_EXCHANGE_RENA1 || Count >= GOLDEN_ARCHER_MAX_EXCHANGE_RENAS)
 	{
 		return;
 	}
@@ -369,7 +428,7 @@ void CGoldenArcher::GoldenArcherExchangeRena(int aIndex, int Type, int Count)
 
 void CGoldenArcher::GoldenArcherExchangeStone(int aIndex, int Type, int Count)
 {
-	if (Count < GOLDEN_ARCHER_EXCHANGE_STONE1 && Count >= GOLDEN_ARCHER_MAX_EXCHANGE_STONES)
+	if (Count < GOLDEN_ARCHER_EXCHANGE_STONE1 || Count >= GOLDEN_ARCHER_MAX_EXCHANGE_STONES)
 	{
 		return;
 	}
@@ -483,6 +542,13 @@ void CGoldenArcher::GDGoldenArcherSaveLuckyNumberSend(int aIndex)
 
 void CGoldenArcher::CGGoldenArcherRegisterLuckyRecv(PMSG_GOLDEN_ARCHER_REGISTER_LUCKY_RECV* lpMsg, int aIndex)
 {
+    if (gObjIsConnectedGP(aIndex) == 0 ||
+        !gObj[aIndex].ArcherCoinReady ||
+        gObj[aIndex].ArcherCoinSession == 0)
+    {
+        return;
+    }
+
 	if (gObjIsConnectedGP(aIndex) == 0)
 	{
 		return;
@@ -580,6 +646,13 @@ void CGoldenArcher::GCGoldenArcherRegisterLuckySend(int aIndex, int Result)
 
 void CGoldenArcher::CGGoldenArcherExchangeLuckyRecv(PMSG_GOLDEN_ARCHER_EXCHANGE_LUCKY_RECV* lpMsg, int aIndex)
 {
+    if (gObjIsConnectedGP(aIndex) == 0 ||
+        !gObj[aIndex].ArcherCoinReady ||
+        gObj[aIndex].ArcherCoinSession == 0)
+    {
+        return;
+    }
+
 	if (gObjIsConnectedGP(aIndex) == 0)
 	{
 		return;

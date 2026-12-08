@@ -151,8 +151,76 @@ void gObjViewportProc()
 	gObjectManager.ObjectSetStateProc();
 }
 
+
+// V12_ADMIN_DISCONNECT
+#include <fstream>
+#include <string>
+#include <cstdio>
+#include <cstring>
+#include <ctime>
+
+static void V12AdminDisconnectProc()
+{
+    const char* request = "/run/mu-admin/disconnect.req";
+    const char* working = "/run/mu-admin/disconnect.processing";
+
+    std::remove(working);
+
+    if (std::rename(request, working) != 0)
+        return;
+
+    std::ifstream input(working);
+
+    std::string account;
+    std::string character;
+    long long timestamp = 0;
+
+    bool valid =
+        static_cast<bool>(std::getline(input, account)) &&
+        static_cast<bool>(std::getline(input, character)) &&
+        static_cast<bool>(input >> timestamp);
+
+    input.close();
+    std::remove(working);
+
+    const long long now =
+        static_cast<long long>(std::time(nullptr));
+
+    if (!valid || account.empty() || character.empty() ||
+        account.size() > 64 || character.size() > 64 ||
+        timestamp <= 0 || timestamp > now ||
+        now - timestamp > 30)
+        return;
+
+    for (int n = OBJECT_START_USER; n < MAX_OBJECT; ++n)
+    {
+        if (!gObjIsConnectedGP(n))
+            continue;
+
+        LPOBJ obj = &gObj[n];
+
+        if (account != obj->Account ||
+            character != obj->Name)
+            continue;
+
+        if (obj->CloseCount > 0)
+            return;
+
+        obj->CloseType = 0;
+        obj->CloseCount = 6;
+
+        gLog.Output(LOG_COMMAND,
+            "[V12AdminDisconnect] Account:%s Character:%s",
+            obj->Account, obj->Name);
+
+        return;
+    }
+}
+
+
 void gObjFirstProc()
 {
+	V12AdminDisconnectProc();
 	for (int n = 0; n < MAX_MAP; n++)
 	{
 		gMap[n].WeatherVariationProcess();
@@ -941,6 +1009,11 @@ short gObjAdd(SOCKET socket, char* IpAddress, int aIndex)
 	lpObj->Connected = OBJECT_CONNECTED;
 
 	lpObj->LoginMessageSend = 0;
+
+    lpObj->ArcherCoinSession = 0;
+    lpObj->ArcherCoinRequest = 0;
+    lpObj->ArcherCoinReady = false;
+
 
 	lpObj->LoginMessageCount = 0;
 

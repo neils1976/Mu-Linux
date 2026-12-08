@@ -27,13 +27,13 @@
     <label><%= t("Cuenta") %></label>
     <input type="text" value="<%= accountId %>" readonly />
 
-    <label>Zen</label>
+    <label>젠</label>
     <input type="number" name="money" value="<%= warehouse.Money %>" min="0" />
 
     <label><%= t("Password") %></label>
     <input type="number" name="pw" value="<%= warehouse.pw %>" min="0" max="65535" />
 
-    <label>Items (hex 2400 chars)</label>
+    <label>아이템 (16진수 2400자)</label>
     <textarea name="items_hex" rows="6" spellcheck="false"><%= warehouse.ItemsHex %></textarea>
 
     <div class="row-between">

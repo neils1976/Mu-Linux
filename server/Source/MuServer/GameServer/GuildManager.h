@@ -111,6 +111,8 @@ public:
 
 	void AllDelete();
 
+    bool HasActiveAdminGuildWar();
+
 	GUILD_INFO* SearchGuild(char* GuildName);
 
 	GUILD_INFO* AddGuild(int GuildNumber, char* GuildName, BYTE* Mark, char* GuildMaster, int score);

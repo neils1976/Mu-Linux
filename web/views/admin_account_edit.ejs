@@ -26,8 +26,8 @@
     <h3><%= t("Estado") %></h3>
     <% if (stat) { %>
       <ul class="list">
-        <li><span>Online</span><span><%= stat.ConnectStat === 1 ? 'Si' : 'No' %></span></li>
-        <li><span>Server</span><span><%= stat.ServerName || '-' %></span></li>
+        <li><span>접속 상태</span><span><%= Number(stat.ConnectStat) === 1 ? '접속 중' : '미접속' %></span></li>
+        <li><span>서버</span><span><%= stat.ServerName || '-' %></span></li>
         <li><span>IP</span><span><%= stat.displayIp || stat.IP || '-' %></span></li>
         <li><span><%= t("Conecto") %></span><span><%= stat.ConnectLocal || '-' %></span></li>
         <li><span><%= t("Desconecto") %></span><span><%= stat.DisconnectLocal || '-' %></span></li>
@@ -49,7 +49,7 @@
     <label><%= t("Nombre") %></label>
     <input type="text" name="name" value="<%= account.memb_name %>" required maxlength="10" />
 
-    <label>Email</label>
+    <label>이메일</label>
     <input type="email" name="email" value="<%= account.mail_addr || '' %>" maxlength="50" />
 
     <label><%= t("Codigo (18 numeros)") %></label>
@@ -101,8 +101,8 @@
           <tr>
             <th><%= t("Nombre") %></th>
             <th><%= t("Nivel") %></th>
-            <th>Resets</th>
-            <th>Grand</th>
+            <th>리셋 횟수</th>
+            <th>그랜드 리셋</th>
             <th><%= t("Clase") %></th>
             <th><%= t("Mapa") %></th>
             <th><%= t("Acciones") %></th>
@@ -138,9 +138,9 @@
     </div>
     <% if (warehouse) { %>
       <ul class="list">
-        <li><span>Zen</span><span><%= warehouse.Money %></span></li>
+        <li><span>젠</span><span><%= warehouse.Money %></span></li>
         <li><span><%= t("Password") %></span><span><%= warehouse.pw %></span></li>
-        <li><span>Items (bytes)</span><span><%= warehouse.itemsBytes %></span></li>
+        <li><span>아이템 (바이트)</span><span><%= warehouse.itemsBytes %></span></li>
       </ul>
     <% } else { %>
       <p class="muted"><%= t("No hay baul creado para esta cuenta.") %></p>
@@ -148,4 +148,6 @@
   </div>
 </section>
 
+<section class="card" id="dev3d-account" data-id="<%= account.memb___id %>"></section>
+<script src="/js/dev3d.js?v=1" defer></script>
 <%- include('partials/footer') %>

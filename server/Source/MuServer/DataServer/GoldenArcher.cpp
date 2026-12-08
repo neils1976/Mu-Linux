@@ -5,6 +5,51 @@
 
 CGoldenArcher gGoldenArcher;
 
+#ifdef MYSQL
+
+static bool ApplyCoinLoginSession(
+    const char* account,
+    unsigned long long& session,
+    int& stones,
+    int& renas
+)
+{
+    session = 0;
+    stones = 0;
+    renas = 0;
+
+    if (gQueryManager.ExecResultQuery(
+        "CALL BeginAdminCoinSession('%s')",
+        account
+    ) == false || gQueryManager.Fetch() == false)
+    {
+        gQueryManager.Close();
+        return false;
+    }
+
+    char value[32] = {};
+
+    gQueryManager.GetAsString(
+        "SessionID",
+        value,
+        sizeof(value)
+    );
+
+    session = strtoull(value, nullptr, 10);
+
+    stones = gQueryManager.GetAsInteger("Stones");
+    renas = gQueryManager.GetAsInteger("Renas");
+
+    gQueryManager.Close();
+
+    return session != 0 &&
+           stones >= 0 &&
+           renas >= 0;
+}
+
+#endif
+
+
 CGoldenArcher::CGoldenArcher()
 {
 
@@ -19,7 +64,9 @@ void CGoldenArcher::GDGoldenArcherGetValuesRecv(SDHP_GOLDEN_ARCHER_GET_VALUES_RE
 {
 	BYTE send[8192];
 
-	SDHP_GOLDEN_ARCHER_GET_VALUES_SEND pMsg;
+	SDHP_GOLDEN_ARCHER_GET_VALUES_SEND pMsg = {};
+
+    pMsg.CoinRequest = lpMsg->CoinRequest;
 
 	pMsg.header.set(0x04, 0x00, 0);
 
@@ -28,6 +75,34 @@ void CGoldenArcher::GDGoldenArcherGetValuesRecv(SDHP_GOLDEN_ARCHER_GET_VALUES_RE
 	pMsg.index = lpMsg->index;
 
 	TextField::Copy(pMsg.account, lpMsg->account);
+
+#ifdef MYSQL
+    if (!ApplyCoinLoginSession(
+        lpMsg->account,
+        pMsg.CoinSession,
+        pMsg.count[GOLDEN_ARCHER_COIN_STONE],
+        pMsg.count[GOLDEN_ARCHER_COIN_RENA]
+    ))
+    {
+        pMsg.CoinSession = 0;
+        pMsg.registered = 0;
+
+        pMsg.header.size[0] =
+            SET_NUMBERHB(sizeof(pMsg));
+
+        pMsg.header.size[1] =
+            SET_NUMBERLB(sizeof(pMsg));
+
+        gSocketManager.DataSend(
+            index,
+            (BYTE*)&pMsg,
+            sizeof(pMsg)
+        );
+
+        return;
+    }
+#endif
+
 
 #ifndef MYSQL
 	if (gQueryManager.ExecQuery("SELECT * FROM GoldenArcherCoin WHERE AccountID = '%s'", lpMsg->account) == false || gQueryManager.Fetch() == SQL_NO_DATA)
@@ -57,9 +132,13 @@ void CGoldenArcher::GDGoldenArcherGetValuesRecv(SDHP_GOLDEN_ARCHER_GET_VALUES_RE
 	}
 	else
 	{
+#ifndef MYSQL
 		pMsg.count[GOLDEN_ARCHER_COIN_RENA] = gQueryManager.GetAsInteger("Renas");
+#endif
 
+#ifndef MYSQL
 		pMsg.count[GOLDEN_ARCHER_COIN_STONE] = gQueryManager.GetAsInteger("Stones");
+#endif
 
 		gQueryManager.GetAsString("LuckyNumber", pMsg.LuckyNumber, sizeof(pMsg.LuckyNumber));
 
@@ -113,7 +192,25 @@ void CGoldenArcher::GDGoldenArcherSaveCoinRecv(SDHP_GOLDEN_ARCHER_SAVE_COIN_RECV
 
 #else
 
-	gQueryManager.ExecUpdateQuery("UPDATE GoldenArcherCoin SET Renas = %d, Stones = %d WHERE AccountID = '%s'", lpMsg->count[GOLDEN_ARCHER_COIN_RENA], lpMsg->count[GOLDEN_ARCHER_COIN_STONE], lpMsg->account);
+	if (lpMsg->CoinSession == 0 ||
+        lpMsg->count[GOLDEN_ARCHER_COIN_RENA] < 0 ||
+        lpMsg->count[GOLDEN_ARCHER_COIN_STONE] < 0)
+    {
+        return;
+    }
+
+    gQueryManager.ExecUpdateQuery(
+        "UPDATE GoldenArcherCoin AS C "
+        "INNER JOIN AdminCoinSession AS S "
+        "ON C.AccountID = S.AccountID "
+        "SET C.Renas = %d, C.Stones = %d "
+        "WHERE C.AccountID = '%s' "
+        "AND S.SessionID = CAST('%s' AS UNSIGNED)",
+        lpMsg->count[GOLDEN_ARCHER_COIN_RENA],
+        lpMsg->count[GOLDEN_ARCHER_COIN_STONE],
+        lpMsg->account,
+        std::to_string(lpMsg->CoinSession).c_str()
+    );
 
 	gQueryManager.Close();
 

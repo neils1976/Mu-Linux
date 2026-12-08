@@ -11,7 +11,23 @@
     </div>
   </div>
 
-  <% if (!editorEnabled) { %>
+    <div id="mu-server-control" class="card-sub" style="margin:16px 0;border-left:4px solid #5290c9" data-lang="<%= language %>">
+  <h3><%= language === 'ko' ? '서버 운영 관리' : 'Server control' %></h3>
+  <div style="display:flex;gap:24px;flex-wrap:wrap;margin:12px 0">
+    <div><small><%= language === 'ko' ? '서버 상태' : 'Server status' %></small><div id="mu-control-state" style="font-size:1.5rem;font-weight:bold">—</div></div>
+    <div><small><%= language === 'ko' ? '접속자 수' : 'Online accounts' %></small><div id="mu-control-count" style="font-size:1.5rem;font-weight:bold">—</div></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button type="button" data-control="start" disabled><%= language === 'ko' ? '서버 시작' : 'Start' %></button>
+    <button type="button" data-control="stop" class="btn-danger" disabled><%= language === 'ko' ? '서버 종료' : 'Stop' %></button>
+    <button type="button" data-control="restart" disabled><%= language === 'ko' ? '서버 재기동' : 'Restart' %></button>
+  </div>
+  <p id="mu-control-message" role="status" class="muted"></p>
+  <p class="muted"><%= language === 'ko' ? '게임 컨테이너만 제어합니다. 종료/재기동 시 접속이 끊깁니다. ONLINE은 컨테이너 실행 상태이며 게임 접속 준비 완료를 보장하지 않습니다.' : 'Controls the game container only. Stop/restart disconnects players. ONLINE means the container is running, not game readiness.' %></p>
+</div>
+<script src="/js/mu-server-control.js?v=1" defer></script>
+
+<% if (!editorEnabled) { %>
     <div class="alert">
       <%= t("El editor del servidor esta deshabilitado. Para activarlo, inicia el stack con") %>
       <code>EDITOR_ENABLED=1</code> <%= t("y el compose del editor.") %>
@@ -22,6 +38,12 @@
     </div>
 
     <div class="editor-grid">
+    <div class="card-sub">
+      <h3><%= language === 'ko' ? 'VIP 등급 관리' : 'VIP management' %></h3>
+      <p class="muted"><%= language === 'ko' ? '등급별 혜택, 스톤 교환 수량 및 유지 시간 설정' : 'Tier benefits, stone exchange requirements and duration' %></p>
+      <a class="button-link" id="vip-management-link" href="#vip-management"><%= language === 'ko' ? 'VIP 관리 열기' : 'Open VIP management' %></a>
+    </div>
+
     <div class="card-sub">
       <h3><%= t("Versión y parches") %></h3>
       <p class="muted"><%= t("Qué versión del cliente instala el launcher y los parches para los jugadores, sin comandos.") %></p>
@@ -59,7 +81,7 @@
     </div>
 
     <div class="card-sub">
-      <h3>Customs</h3>
+      <h3>커스텀 설정</h3>
       <p class="muted">
         <%= t("Edita") %> <code>CustomSafeZone.txt</code>, <code>CustomPkFree.txt</code> <%= t("y") %> <code>CustomNpcMove.txt</code>.
       </p>
@@ -181,7 +203,7 @@
     </div>
 
     <div class="card-sub">
-      <h3>Event ItemBag</h3>
+      <h3>이벤트 아이템 보상</h3>
       <p class="muted">
         <%= t("Edita") %> <code>EventItemBagManager.txt</code> <%= t("y los bags de") %> <code>Data/EventItemBag</code>.
       </p>
@@ -189,6 +211,16 @@
     </div>
 
     </div>
+
+    <details id="vip-management" class="card-sub" style="margin-bottom:20px;scroll-margin-top:16px">
+      <summary style="cursor:pointer;font-weight:700;font-size:1.2rem"><%= language === 'ko' ? 'VIP 등급 관리' : 'VIP management' %></summary>
+      <p class="muted"><%= language === 'ko' ? '실제 설정 파일을 불러옵니다. 각 영역을 개별 저장합니다. 기존 서버 에디터 백업 정책을 사용하며, 게임 서버는 자동으로 재시작하지 않습니다.' : 'Loads the actual configuration files. Save each section separately. Existing editor backup policy applies. GameServer is not restarted automatically.' %></p>
+      <p class="muted"><%= language === 'ko' ? '설정 저장 후 점검 시간에 게임 서버를 재시작하여 적용을 확인하세요. 이벤트 리로드는 진행 중인 이벤트에 영향을 줄 수 있습니다.' : 'Verify changes after a planned GameServer restart. Reloading events may interrupt active events.' %></p>
+      <div id="vip-panel-root" data-language="<%= language %>"></div>
+<div id="dev3d-autozen" class="card-sub" style="overflow-x:auto"></div>
+<script src="/js/dev3d.js?v=1" defer></script>
+    </details>
+    <script src="/js/vip-panel.js?v=1.0.1" defer></script>
 
     <div class="card-sub">
       <h3><%= t("Backups del servidor") %></h3>

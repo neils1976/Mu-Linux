@@ -506,7 +506,7 @@ std::vector<uint8_t> ReadFont(const std::string& path)
 bool CoversGameText(FT_Face face)
 {
     if (FT_Select_Charmap(face, FT_ENCODING_UNICODE)) return false;
-    static const uint32_t required[] = { 'A', 'Z', 'a', 'z', '0', '9', 0xE1, 0xE9, 0xF1, 0xD1 };
+    static const uint32_t required[] = { 'A', 'Z', 'a', 'z', '0', '9' };
     for (uint32_t codepoint : required)
         if (!FT_Get_Char_Index(face, codepoint)) return false;
     return true;
@@ -525,20 +525,8 @@ const InstalledFontTable& InstalledFonts()
     static const auto fonts = [] {
         InstalledFontTable result;
         std::vector<std::filesystem::path> roots;
-#ifdef _WIN32
-        const std::string windir = Platform::GetEnv("WINDIR");
-        if (!windir.empty()) roots.emplace_back(std::filesystem::path(windir) / "Fonts");
-        const std::string local = Platform::GetEnv("LOCALAPPDATA");
-        if (!local.empty()) roots.emplace_back(std::filesystem::path(local) / "Microsoft/Windows/Fonts");
-#else
-        roots.emplace_back("/usr/share/fonts");
-        roots.emplace_back("/usr/local/share/fonts");
-        if (const char* root = std::getenv("HOME")) {
-            roots.emplace_back(std::filesystem::path(root) / ".fonts");
-            roots.emplace_back(std::filesystem::path(root) / ".local/share/fonts");
-        }
-        if (const char* root = std::getenv("XDG_DATA_HOME")) roots.emplace_back(std::filesystem::path(root) / "fonts");
-#endif
+        const std::string root = Platform::GetEnv("MU_ASSET_ROOT");
+        roots.emplace_back(root.empty() ? std::filesystem::path("System/Font") : std::filesystem::path(root) / "System/Font");
         FT_Library library = nullptr;
         if (FT_Init_FreeType(&library)) return result;
         std::vector<std::string> paths;
@@ -577,7 +565,12 @@ const InstalledFontTable& InstalledFonts()
                     key += (face->style_flags & FT_STYLE_FLAG_BOLD) ? "/b" : "/r";
                     key += (face->style_flags & FT_STYLE_FLAG_ITALIC) ? "i" : "n";
                     result.paths.emplace(key, InstalledFace{ path, index, isCollection });
-                    result.families.emplace(family, face->family_name);
+                    const auto fileName = std::filesystem::path(path).filename().string();
+                    if (fileName.size() < 32 && index == 0) {
+                        const auto fileKey = LowerFamily(fileName);
+                        result.paths.emplace(fileKey + "/rn", InstalledFace{path, index, isCollection});
+                        result.families.emplace(fileKey, fileName);
+                    }
                 }
                 FT_Done_Face(face);
             }
@@ -622,9 +615,9 @@ bool SDLFont::LoadFamily(const char* family, bool bold, bool italic, int height,
     int width, bool underline, bool strikeOut, std::string& error, const char* assetRoot)
 {
     if (width < -4096 || width > 4096) { error = "Ancho de fuente inválido"; return false; }
-    const std::string requested = family && *family ? family : "Arial";
+    const std::string requested = family && *family ? family : "NanumGothic-Regular.ttf";
     // System es bitmap en GDI: el default portable es Arial o su respaldo.
-    const std::string name = LowerFamily(requested) == "system" ? "arial" : LowerFamily(requested);
+    const std::string name = LowerFamily(requested) == "system" ? "nanumgothic-regular.ttf" : LowerFamily(requested);
     std::string path;
     InstalledFace installedFace;
     // Familia sin la variante pedida: se usa otra de la misma familia antes
@@ -632,7 +625,7 @@ bool SDLFont::LoadFamily(const char* family, bool bold, bool italic, int height,
     // (GDI hace lo mismo); si no, los caracteres que la fuente de respaldo no
     // tiene salen de una tercera fuente, con otro tamaño.
     bool syntheticBold = false;
-    if (name != "liberation sans") {
+    {
         const auto& installed = InstalledFonts().paths;
         struct Try { bool bold, italic; };
         const Try order[] = { { bold, italic }, { false, italic }, { bold, false }, { false, false } };
@@ -661,11 +654,18 @@ bool SDLFont::LoadFamily(const char* family, bool bold, bool italic, int height,
         const char* root = assetRoot && *assetRoot ? assetRoot : envRoot.c_str();
         // Igual que el resto de los assets: relativo a la carpeta del cliente.
         std::filesystem::path base = root && *root ? std::filesystem::path(root) : std::filesystem::path();
-        const char* style = bold ? (italic ? "BoldItalic" : "Bold") : (italic ? "Italic" : "Regular");
-        // Sin raíz de assets es la ruta lógica (pasa por las capas: System/Font).
-        path = (base / (base.empty() ? "Data/Font" : "System/Font") /
-            (std::string("LiberationSans-") + style + ".ttf")).generic_string();
-        loaded = Load(ReadFont(path), height, error);
+        path = (base / "System/Font" / "NanumGothic-Regular.ttf").generic_string();
+        auto bytes = ReadFont(path);
+        if (bytes.empty() && base.empty()) bytes = ReadFont("Data/Font/NanumGothic-Regular.ttf");
+        loaded = !bytes.empty() && Load(std::move(bytes), height, error);
+        syntheticBold = loaded && bold;
+        if (!loaded) {
+            const char* style = bold ? (italic ? "BoldItalic" : "Bold") : (italic ? "Italic" : "Regular");
+            path = (base / "System/Font" / (std::string("LiberationSans-") + style + ".ttf")).generic_string();
+            auto backup = ReadFont(path);
+            if (backup.empty() && base.empty()) backup = ReadFont(std::string("Data/Font/LiberationSans-") + style + ".ttf");
+            loaded = !backup.empty() && Load(std::move(backup), height, error);
+        }
     }
     if (!loaded) {
         error += ": " + path;

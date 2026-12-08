@@ -1,6 +1,10 @@
 #include "stdafx.h"
 #include "Guild.h"
 #include "GuildManager.h"
+#include "QueryManager.h"
+#include <string>
+#include <random>
+#include <sstream>
 #include "ServerManager.h"
 #include "SocketManager.h"
 #include "Util.h"
@@ -282,7 +286,27 @@ void CGuild::GDGuildMemberDeleteRecv(SDHP_GUILD_MEMBER_DELETE_RECV* lpMsg, int a
 		return;
 	}
 
-	if ((pMsg.result = gGuildManager.DelGuildMember(aIndex, lpMsg->Name)) != 1)
+
+    // A guild master must not be removed
+    // through a normal member deletion request.
+
+    if (TextName::Equals(
+        lpMemberGuild->szMaster,
+        lpMsg->Name
+    ))
+    {
+        pMsg.result = 3;
+
+        gSocketManager.DataSend(
+            aIndex,
+            (BYTE*)&pMsg,
+            sizeof(pMsg)
+        );
+
+        return;
+    }
+
+    if ((pMsg.result = gGuildManager.DelGuildMember(aIndex, lpMsg->Name)) != 1)
 	{
 		gSocketManager.DataSend(aIndex, (BYTE*)&pMsg, sizeof(pMsg));
 
@@ -300,8 +324,446 @@ void CGuild::GDGuildMemberDeleteRecv(SDHP_GUILD_MEMBER_DELETE_RECV* lpMsg, int a
 	}
 }
 
+
+
+#ifdef MYSQL
+
+static std::string NewAdminGuildClaimToken()
+{
+    std::random_device rd;
+    std::ostringstream out;
+
+    out << std::hex;
+
+    for (int n = 0; n < 8; n++)
+    {
+        out.width(8);
+        out.fill('0');
+        out << static_cast<unsigned int>(rd());
+    }
+
+    return out.str();
+}
+
+static void FinishAdminGuildRequest(
+    const std::string& id,
+    const std::string& claim,
+    const char* status,
+    const char* afterGuild,
+    const char* error
+)
+{
+    gQueryManager.ExecUpdateQuery(
+        "UPDATE AdminGuildChangeQueue "
+        "SET Status='%s', "
+        "AfterGuild=NULLIF('%s',''), "
+        "ErrorMessage=NULLIF('%s',''), "
+        "AppliedAt=NOW() "
+        "WHERE ID=CAST('%s' AS UNSIGNED) "
+        "AND Status='processing' "
+        "AND ClaimToken='%s'",
+        status,
+        afterGuild,
+        error,
+        id.c_str(),
+        claim.c_str()
+    );
+
+    gQueryManager.Close();
+}
+
+
+static bool AdminGuildClaimHealthy = true;
+
+static bool SetAdminGuildClaim(
+    const std::string& claim
+)
+{
+    if (!AdminGuildClaimHealthy)
+    {
+        return false;
+    }
+
+    bool ok = gQueryManager.ExecUpdateQuery(
+        "SET @AdminGuildClaimToken='%s'",
+        claim.c_str()
+    );
+
+    gQueryManager.Close();
+
+    return ok;
+}
+
+static bool ClearAdminGuildClaim()
+{
+    bool ok = gQueryManager.ExecUpdateQuery(
+        "SET @AdminGuildClaimToken=NULL"
+    );
+
+    gQueryManager.Close();
+
+    if (!ok)
+    {
+        AdminGuildClaimHealthy = false;
+    }
+
+    return ok;
+}
+
+static void ProcessAdminGuildRequest(
+    SDHP_GUILD_MEMBER_GET_INFO_RECV* msg,
+    int serverIndex
+)
+{
+    if (!AdminGuildClaimHealthy)
+    {
+        return;
+    }
+
+    char idValue[32] = {};
+    char operation[16] = {};
+    char target[33] = {};
+    char before[33] = {};
+
+    if (msg->AdminGuildAccount[0] == 0 ||
+        msg->Name[0] == 0)
+    {
+        return;
+    }
+
+    // Confirm account ownership and obtain
+    // the oldest pending request.
+
+    if (!gQueryManager.ExecResultQuery(
+        "SELECT CAST(Q.ID AS CHAR) AS RequestID, "
+        "Q.Operation, "
+        "COALESCE(Q.TargetGuild,'') AS TargetGuild, "
+        "COALESCE(Q.BeforeGuild,'') AS BeforeGuild "
+        "FROM AdminGuildChangeQueue Q "
+        "INNER JOIN `Character` C "
+        "ON C.Name=Q.CharacterName "
+        "AND C.AccountID=Q.AccountID "
+        "WHERE Q.AccountID='%s' "
+        "AND Q.CharacterName='%s' "
+        "AND Q.Status='pending' "
+        "ORDER BY Q.ID LIMIT 1",
+        msg->AdminGuildAccount,
+        msg->Name
+    ) || !gQueryManager.Fetch())
+    {
+        gQueryManager.Close();
+        return;
+    }
+
+    gQueryManager.GetAsString(
+        "RequestID",idValue,sizeof(idValue)
+    );
+
+    gQueryManager.GetAsString(
+        "Operation",operation,sizeof(operation)
+    );
+
+    gQueryManager.GetAsString(
+        "TargetGuild",target,sizeof(target)
+    );
+
+    gQueryManager.GetAsString(
+        "BeforeGuild",before,sizeof(before)
+    );
+
+    gQueryManager.Close();
+
+    const std::string id(idValue);
+
+    if (id.empty() ||
+        id.find_first_not_of("0123456789") !=
+            std::string::npos)
+    {
+        return;
+    }
+
+    const std::string claim =
+        NewAdminGuildClaimToken();
+
+    // Claim the pending request.
+
+    if (!gQueryManager.ExecUpdateQuery(
+        "UPDATE AdminGuildChangeQueue "
+        "SET Status='processing',ProcessingAt=NOW(), "
+        "ClaimToken='%s' "
+        "WHERE ID=CAST('%s' AS UNSIGNED) "
+        "AND Status='pending'",
+        claim.c_str(),
+        id.c_str()
+    ))
+    {
+        gQueryManager.Close();
+        return;
+    }
+
+    gQueryManager.Close();
+
+    // Confirm that the request was claimed.
+
+    if (!gQueryManager.ExecResultQuery(
+        "SELECT ID FROM AdminGuildChangeQueue "
+        "WHERE ID=CAST('%s' AS UNSIGNED) "
+        "AND Status='processing' "
+        "AND ClaimToken='%s'",
+        id.c_str(),
+        claim.c_str()
+    ) || !gQueryManager.Fetch())
+    {
+        gQueryManager.Close();
+        return;
+    }
+
+    gQueryManager.Close();
+
+    GUILD_INFO* current =
+        gGuildManager.GetMemberGuildInfo(msg->Name);
+
+    if (strcmp(operation,"join") == 0)
+    {
+        if (current != 0)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed",
+                current->szName,
+                "ALREADY_IN_GUILD"
+            );
+            return;
+        }
+
+        if (strlen(target) == 0 ||
+            strlen(target) >= GUILD_NAME_BUFFER)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "INVALID_GUILD_NAME"
+            );
+            return;
+        }
+
+        GUILD_INFO* guild =
+            gGuildManager.GetGuildInfo(target);
+
+        if (guild == 0)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "GUILD_NOT_FOUND"
+            );
+            return;
+        }
+
+        // Read the guild master's account level.
+
+        int masterLevel = -1;
+
+        if (gQueryManager.ExecResultQuery(
+            "SELECT M.AccountLevel "
+            "FROM `Character` C "
+            "INNER JOIN MEMB_INFO M "
+            "ON M.memb___id=C.AccountID "
+            "WHERE C.Name='%s' LIMIT 1",
+            guild->szMaster
+        ) && gQueryManager.Fetch())
+        {
+            masterLevel =
+                gQueryManager.GetAsInteger(
+                    "AccountLevel"
+                );
+        }
+
+        gQueryManager.Close();
+
+        if (masterLevel < 0 || masterLevel >= 4)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "INVALID_MASTER_ACCOUNT_LEVEL"
+            );
+            return;
+        }
+
+        int maxUsers =
+            msg->AdminGuildMaxUsers[masterLevel];
+
+        if (maxUsers > MAX_GUILD_MEMBER)
+            maxUsers = MAX_GUILD_MEMBER;
+
+        if (maxUsers < 1 ||
+            guild->GetMemberCount() >= maxUsers)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "GUILD_FULL"
+            );
+            return;
+        }
+
+        if (!SetAdminGuildClaim(claim))
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "GUILD_CLAIM_SETUP_FAILED"
+            );
+            return;
+        }
+
+        BYTE result =
+            gGuildManager.AddGuildMember(
+                serverIndex,
+                guild->szName,
+                msg->Name,
+                0,
+                GetServerCodeByName(msg->Name)
+            );
+
+        ClearAdminGuildClaim();
+
+        if (result == 1)
+        {
+            // Completed atomically by
+            // AdminGuildJoinAtomic.
+        }
+        else
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "GUILD_JOIN_FAILED"
+            );
+        }
+
+        return;
+    }
+
+    if (strcmp(operation,"leave") == 0)
+    {
+        if (current == 0)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed","",
+                "NOT_IN_GUILD"
+            );
+            return;
+        }
+
+        if (!TextName::Equals(
+            current->szName,before
+        ))
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed",
+                current->szName,
+                "GUILD_CHANGED"
+            );
+            return;
+        }
+
+        if (TextName::Equals(
+            current->szMaster,msg->Name
+        ))
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed",
+                current->szName,
+                "GUILD_MASTER_CANNOT_LEAVE"
+            );
+            return;
+        }
+
+        char previousGuild[GUILD_NAME_BUFFER] = {};
+
+        TextField::CopyString(
+            previousGuild,
+            current->szName
+        );
+
+        if (!SetAdminGuildClaim(claim))
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed",
+                previousGuild,
+                "GUILD_CLAIM_SETUP_FAILED"
+            );
+            return;
+        }
+
+        BYTE result =
+            gGuildManager.DelGuildMember(
+                serverIndex,msg->Name
+            );
+
+        ClearAdminGuildClaim();
+
+        if (result != 1)
+        {
+            FinishAdminGuildRequest(
+                id,claim,"failed",
+                previousGuild,
+                "GUILD_LEAVE_FAILED"
+            );
+            return;
+        }
+
+        // Broadcast the existing member removal packet.
+
+        SDHP_GUILD_MEMBER_DELETE_SEND response = {};
+
+        response.header.set(
+            0x07,0x04,sizeof(response)
+        );
+
+        response.result = 1;
+        response.flag = 0;
+        response.index = 0;
+
+        TextField::CopyString(
+            response.GuildName,
+            previousGuild
+        );
+
+        TextField::CopyString(
+            response.Name,msg->Name
+        );
+
+        for (int n = 0; n < MAX_SERVER; n++)
+        {
+            if (gServerManager[n].CheckState())
+            {
+                gSocketManager.DataSend(
+                    n,
+                    (BYTE*)&response,
+                    sizeof(response)
+                );
+            }
+        }
+
+        // Completed atomically by
+        // AdminGuildLeaveAtomic.
+
+        return;
+    }
+
+    FinishAdminGuildRequest(
+        id,claim,"failed","",
+        "INVALID_OPERATION"
+    );
+}
+
+#endif
+
 void CGuild::GDGuildMemberGetInfoRecv(SDHP_GUILD_MEMBER_GET_INFO_RECV* lpMsg, int aIndex)
 {
+#ifdef MYSQL
+    if (lpMsg->AdminGuildAllowed == 1)
+    {
+        ProcessAdminGuildRequest(lpMsg,aIndex);
+    }
+#endif
+
 	GUILD_INFO* lpGuildInfo = gGuildManager.GetMemberGuildInfo(lpMsg->Name);
 
 	GUILD_MEMBER_INFO* lpGuildMemberInfo = gGuildManager.GetGuildMemberInfo(lpMsg->Name);
