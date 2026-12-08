@@ -1,0 +1,190 @@
+name: DEV4 KO Windows Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev4-korean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  game-webgpu:
+    name: DEV4 Game WebGPU Windows x64
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+
+    steps:
+
+      - name: Install build dependencies
+        run: |
+          echo "VCPKG_ROOT=$GITHUB_WORKSPACE/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$GITHUB_WORKSPACE/vcpkg-cache" >> "$GITHUB_ENV"
+
+          apt-get update
+
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            g++ g++-mingw-w64-x86-64-posix \
+            ninja-build cmake git ca-certificates \
+            curl zip unzip tar pkg-config \
+            python3 python3-venv
+
+      - uses: actions/checkout@v5
+
+      - name: Prepare vcpkg
+        working-directory: client
+        run: |
+          baseline=$(python3 ../.github/scripts/vcpkg_cache.py baseline)
+
+          git init -q "$VCPKG_ROOT"
+
+          git -C "$VCPKG_ROOT" fetch -q --depth 1 \
+            https://github.com/microsoft/vcpkg.git "$baseline"
+
+          git -C "$VCPKG_ROOT" checkout -q FETCH_HEAD
+
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+
+      - name: Restore vcpkg cache
+        id: vcpkg-restore
+        uses: actions/cache/restore@v5
+        with:
+          path: vcpkg-cache
+          key: vcpkg-x64-mingw-mu-${{ hashFiles('client/vcpkg.json', 'client/vcpkg-configuration.json', 'client/cmake/triplets/x64-mingw-mu.cmake', 'client/cmake/triplets/mingw-include/**') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-x64-mingw-mu-${{ hashFiles('client/vcpkg.json', 'client/vcpkg-configuration.json', 'client/cmake/triplets/x64-mingw-mu.cmake', 'client/cmake/triplets/mingw-include/**') }}-
+            vcpkg-x64-mingw-mu-
+
+      - name: Mark cache start
+        run: touch "$RUNNER_TEMP/vcpkg-marker"
+
+      - name: Configure WebGPU
+        working-directory: client
+        run: |
+          cmake --preset mingw-x64-webgpu-release \
+            -DMU_GUARD=ON \
+            -DMU_RENDER_WEBGPU=ON \
+            -DCMAKE_CXX_FLAGS="-finput-charset=UTF-8 -fexec-charset=UTF-8 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00" \
+            -DCMAKE_C_FLAGS="-D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00"
+
+      - name: Prune vcpkg cache
+        id: vcpkg-prune
+        working-directory: client
+        run: |
+          python3 ../.github/scripts/vcpkg_cache.py prune \
+            build/mingw-x64-webgpu-release/vcpkg_installed/vcpkg/status \
+            "$VCPKG_DEFAULT_BINARY_CACHE" \
+            "$RUNNER_TEMP/vcpkg-marker"
+
+      - name: Save vcpkg cache
+        if: steps.vcpkg-prune.outputs.changed == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: vcpkg-cache
+          key: ${{ steps.vcpkg-restore.outputs.cache-primary-key }}
+
+      - name: Build Korean game
+        working-directory: client
+        run: |
+          cmake --build --preset mingw-x64-webgpu-release \
+            --target mu97k --parallel 4
+
+      - name: Verify game executable
+        working-directory: client
+        run: |
+          set -e
+
+          exe=build/mingw-x64-webgpu-release/bin/main.exe
+
+          test -s "$exe"
+
+          dlls=$(x86_64-w64-mingw32-objdump -p "$exe" | sed -n 's/.*DLL Name: //p')
+
+          echo "$dlls"
+
+          if echo "$dlls" | grep -qiE 'libstdc|libgcc|libwinpthread'; then
+            exit 1
+          fi
+
+          ls -lh "$exe"
+
+          sha256sum "$exe"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DEV4-KO-WebGPU-main
+          path: client/build/mingw-x64-webgpu-release/bin/main.exe
+          if-no-files-found: error
+
+  launcher:
+    name: DEV4 Korean Launcher Windows x64
+    runs-on: windows-2022
+
+    steps:
+
+      - uses: actions/checkout@v5
+
+      - name: Configure launcher
+        run: |
+          cmake -S client/src/launcher -B build/launcher -A x64 -T v143 -DCMAKE_BUILD_TYPE=Release -DMU_BASE_KEY= -DMU_LAUNCHER_WEBVIEW=ON -DMU_LAUNCHER_THEME="WebzenModern" -DMU_OVERLAY_URL="https://n2il.myds.me:8085/updates/" -DMU_OVERLAY_CHANNEL="n2il/overlay" -DMU_CONNECT_SERVER="n2il.myds.me:44405" -DMU_WEB_URL="https://n2il.myds.me:8085" -DMU_OVERLAY_KEY="1fa07a2549396867eff5c561a16b919633b3c918ec07b3dab0e22e997182860b" -DMU_GAME_EXE="main.exe"
+
+      - name: Build launcher
+        run: |
+          cmake --build build/launcher --config Release --target launcher MuHelpWebView --parallel 4
+
+      - name: Verify launcher
+        shell: pwsh
+        run: |
+          $exe = "build/launcher/Release/launcher.exe"
+          if (!(Test-Path $exe)) { throw "launcher.exe missing" }
+          Get-Item $exe
+          Get-FileHash $exe -Algorithm SHA256
+          $dll = "build/launcher/Release/MuHelpWebView.dll"
+          if (!(Test-Path $dll)) { throw "MuHelpWebView.dll missing" }
+          Get-FileHash $dll -Algorithm SHA256
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DEV4-KO-launcher
+          path: |
+            build/launcher/Release/launcher.exe
+            build/launcher/Release/MuHelpWebView.dll
+          if-no-files-found: error
+
+  executables:
+    name: DEV4 Windows Executables
+    needs: [game-webgpu, launcher]
+    runs-on: ubuntu-24.04
+
+    steps:
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: DEV4-KO-WebGPU-main
+          path: out
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: DEV4-KO-launcher
+          path: out
+
+      - name: Verify executables
+        run: |
+          test -s out/main.exe
+          test -s out/launcher.exe
+          test -s out/MuHelpWebView.dll
+          cd out
+          sha256sum main.exe launcher.exe MuHelpWebView.dll > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: DEV4-KO-Windows
+          path: out/
+          if-no-files-found: error
